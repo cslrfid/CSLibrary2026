@@ -1,0 +1,50 @@
+<!--
+  Repository wide MSBuild settings.
+
+  The physical repository root
+  ============================
+
+  The UITest folder holds the reference UI apps. UITest/<app>/Library/CSLibrary2026 is a
+  directory junction that points back at this repository root, and both the UI apps and
+  the library project are referenced through it.
+
+  MSBuild expands the default item globs relative to the project directory. When the
+  library is built through the junction, the "**/*.cs" glob therefore walks into the
+  repository again, the matcher hits the cycle and collapses the whole glob - the library
+  would be compiled without a single source file and the UI apps would fail with
+  CS0246 "The type or namespace name 'CSLibrary' could not be found".
+
+  The junction path always contains "UITest", so the physical root is the part of the
+  path in front of it. The source globs of the library project are then rooted at that
+  physical directory.
+
+  This has to happen here (and not in CSLibrary2026.csproj) because the default globs
+  are expanded by Microsoft.NET.Sdk.DefaultItems.props, which is imported before the
+  body of a project file.
+-->
+<Project>
+
+  <PropertyGroup>
+    <CSLRepositoryRoot>$(MSBuildProjectDirectory)</CSLRepositoryRoot>
+    <CSLRepositoryRoot Condition="$([System.String]::Copy('$(MSBuildProjectDirectory)').Contains('UITest'))">$([System.Text.RegularExpressions.Regex]::Replace('$(MSBuildProjectDirectory)', '^(.*)[\\/]UITest[\\/].*$', '$1'))</CSLRepositoryRoot>
+  </PropertyGroup>
+
+  <!-- The library project: root the source globs at the physical repository root. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'CSLibrary2026'">
+    <CSLSourceRoot>$(CSLRepositoryRoot)</CSLSourceRoot>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+    <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+    <DefaultItemExcludes>$(DefaultItemExcludes);$(CSLRepositoryRoot)\UITest\**;$(CSLRepositoryRoot)\Tests\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'CSLibrary2026'">
+    <Compile Include="$(CSLSourceRoot)\**\*.cs"
+             Exclude="$(CSLSourceRoot)\bin\**;$(CSLSourceRoot)\obj\**;$(CSLSourceRoot)\UITest\**;$(CSLSourceRoot)\Tests\**;$(CSLSourceRoot)\**\.*\**" />
+    <EmbeddedResource Include="$(CSLSourceRoot)\**\*.resx"
+                      Exclude="$(CSLSourceRoot)\bin\**;$(CSLSourceRoot)\obj\**;$(CSLSourceRoot)\UITest\**;$(CSLSourceRoot)\Tests\**" />
+    <None Include="$(CSLSourceRoot)\**\*"
+          Exclude="$(CSLSourceRoot)\bin\**;$(CSLSourceRoot)\obj\**;$(CSLSourceRoot)\UITest\**;$(CSLSourceRoot)\Tests\**;$(CSLSourceRoot)\**\*.cs;$(CSLSourceRoot)\**\*.resx;$(CSLSourceRoot)\**\*.user;$(CSLSourceRoot)\**\*.*proj;$(CSLSourceRoot)\**\*.sln;$(CSLSourceRoot)\**\.DS_Store" />
+  </ItemGroup>
+
+</Project>

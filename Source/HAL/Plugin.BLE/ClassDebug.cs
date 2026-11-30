@@ -48,10 +48,19 @@ namespace CSLibrary
         /// </summary>
         /// <param name="format">The composite format string.</param>
         /// <param name="args">The values to format.</param>
+        /// <remarks>
+        /// The line is written to the debug output of the debugger and to the
+        /// console. The console does not exist on every platform (a UWP
+        /// application has none), so the debugger is the only way to see the trace
+        /// of the library there.
+        /// </remarks>
         public static void WriteLine(string format, params object[] args)
         {
 #if DEBUG
-            Console.WriteLine(string.Format(format, args));
+            string line = string.Format(format, args);
+
+            Console.WriteLine(line);
+            System.Diagnostics.Debug.WriteLine(line);
             //Plugin.BLE.Abstractions.Trace.Message(string.Format(format, args));
 #endif
         }
@@ -64,7 +73,10 @@ namespace CSLibrary
         public static void Write(string format, params object[] args)
         {
 #if DEBUG
-            Console.Write(string.Format(format, args));
+            string line = string.Format(format, args);
+
+            Console.Write(line);
+            System.Diagnostics.Debug.Write(line);
             //Plugin.BLE.Abstractions.Trace.Message(string.Format(format, args));
 #endif
         }

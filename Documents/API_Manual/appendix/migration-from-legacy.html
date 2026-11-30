@@ -30,7 +30,7 @@ CSLibrary.CS710S.CS710RFIDReader cs710 = new CSLibrary.CS710S.CS710RFIDReader();
 
 // The unified API is the same for every model.
 var reader = new HighLevelInterface();
-await reader.ConnectAsync(adapter, device, RFIDDEVICE.MODEL.CS710S);
+await reader.ConnectAsync(adapter, device, READERPROTOCOL.BT_CSLEx10);
 RFIDReader rfid = reader.rfid;</code></pre>
 
 <h2 id="disconnect-returns-nothing">Disconnect returns nothing</h2>
@@ -38,10 +38,21 @@ RFIDReader rfid = reader.rfid;</code></pre>
 <pre><code>-_ = reader.DisconnectAsync();   // legacy: Task&lt;bool&gt;
 +reader.DisconnectAsync();           // current: void</code></pre>
 
+<h2 id="the-protocol-replaced-the-reader-model">The protocol replaced the reader model</h2>
+<p>The connect call used to take a <code>RFIDDEVICE.MODEL</code> value. It now takes
+the <code>READERPROTOCOL</code> that the reader search reported, so that an
+application does not have to know the model of the reader.</p>
+<pre><code>-await reader.ConnectAsync(adapter, device, RFIDDEVICE.MODEL.CS710S);
++await reader.ConnectAsync(adapter, device, readerInfo.Protocol);</code></pre>
+
 <h2 id="the-discovery-api">The discovery API</h2>
-<p>The Bluetooth discovery moved to <code>DeviceFinder</code> and the TCP/IP discovery
-to <code>NetFinder</code>. Both are documented in
-<a href="../guides/discovery.html">Device discovery</a>.</p>
+<p>The separate Bluetooth and TCP/IP searches were replaced by one search,
+<code>RFIDReaderFinder</code>, that covers both interfaces. The Bluetooth adapter is
+still handed over to the library with <code>DeviceFinder.Initialize</code>.</p>
+<pre><code>-DeviceFinder.StartDeviceSearch();
+-NetFinder.SearchDevice();
++RFIDReaderFinder.SearchDevice(READERINTERFACE.NETWORK, READERINTERFACE.BLUETOOTH);</code></pre>
+<p>See <a href="../guides/discovery.html">Device discovery</a>.</p>
 
 <h2 id="the-radio-options">The radio options</h2>
 <p>The options of the radio are held in one object that is reached through

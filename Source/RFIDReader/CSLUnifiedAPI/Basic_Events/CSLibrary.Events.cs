@@ -46,7 +46,11 @@ namespace CSLibrary.Events
         /// <summary>
         /// Async callback data type
         /// </summary>
-        public readonly CallbackType type = CallbackType.UNKNOWN;
+        public readonly CallbackType type = CallbackType.UNKNOWN;
+        /// <summary>
+        /// Cancel async callback.
+        /// </summary>
+        public bool Cancel = false;
         /// <summary>
         /// Constructor
         /// </summary>

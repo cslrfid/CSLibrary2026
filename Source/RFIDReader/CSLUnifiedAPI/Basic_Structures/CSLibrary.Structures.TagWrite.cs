@@ -37,6 +37,15 @@ namespace CSLibrary.Structures
         /// Flag - Normal or combination of  Select or Post-Match
         /// </summary>
         public SelectFlags flags = SelectFlags.SELECT;
+        /// <summary>
+        /// The number of times the write operation is retried before it fails.
+        /// </summary>
+        public UInt32 retryCount = 0;
+        /// <summary>
+        /// The number of times the written data is verified before the operation fails.
+        /// </summary>
+        public UInt32 writeRetryCount = 0;
+
     }
 
     /// <summary>

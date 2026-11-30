@@ -68,10 +68,15 @@ your own thread.</p>
 
 <h2 id="the-reader-is-not-found-by-the-search">The reader is not found by the search</h2>
 <ul>
-<li>The Bluetooth search finds the reader but the name does not identify the model;
-the name is used to fill <code>DeviceInformation.DeviceType</code>.</li>
+<li>The Bluetooth part of the search is skipped when the BLE adapter has not been
+handed over with <code>DeviceFinder.Initialize(adapter, bluetoothLe)</code>. The
+search does not fail, it only skips the Bluetooth part.</li>
 <li>A TCP/IP reader announces itself with a UDP broadcast, which does not cross a
 router. The application must be on the same subnet.</li>
+<li>The search reports the protocol of the reader, not always its model. The model is
+only known after the reader has been connected for the readers that report it
+late; <code>RFIDReaderInfo.CandidateModels</code> lists every model that can speak
+the protocol.</li>
 </ul>
 
 <h2 id="getting-the-reader-information">Getting the reader information</h2>

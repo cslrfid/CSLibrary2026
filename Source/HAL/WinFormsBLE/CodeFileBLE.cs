@@ -27,6 +27,8 @@ using System.Threading.Tasks;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
 
+using CSLibrary.NetFinder;
+
 namespace CSLibrary
 {
     using static RFIDDEVICE;
@@ -59,7 +61,15 @@ namespace CSLibrary
         /// Connect via BLE using Windows.Devices.Bluetooth async API.
         /// Called by the WinForms app layer after device discovery.
         /// </summary>
-        public async Task<bool> ConnectAsync(BluetoothLEDevice device, MODEL deviceType)
+        /// <param name="device">The reader that has been found by the search.</param>
+        /// <param name="protocol">
+        /// The protocol of the reader, which selects the protocol implementation:
+        /// <see cref="READERPROTOCOL.BT_CSLRx000"/> for a reader that speaks the CSL
+        /// command set on an Rx000 chipset and <see cref="READERPROTOCOL.BT_CSLEx10"/>
+        /// for a reader that speaks it on an Ex10 chipset.
+        /// </param>
+        /// <returns><see langword="true"/> when the connection succeeded.</returns>
+        public async Task<bool> ConnectAsync(BluetoothLEDevice device, READERPROTOCOL protocol)
         {
             if (_readerState != READERSTATE.DISCONNECT)
                 return false;
@@ -67,27 +77,25 @@ namespace CSLibrary
             if (device == null)
                 return false;
 
-            this._deviceType = deviceType;
+            if (!RFIDProtocolMap.IsBluetoothProtocol(protocol))
+            {
+                Debug.WriteLine($"[WinFormsBLE] The protocol {protocol} is not a Bluetooth Low Energy protocol.");
+                return false;
+            }
+
+            // The host model drives the protocol implementation, the real reader
+            // model is read from the OEM information of the reader.
+            this._deviceType = RFIDProtocolMap.GetHostModel(protocol);
+            this._protocol = protocol;
 
             // Subscribe to connection status changes
             device.ConnectionStatusChanged += OnConnectionStatusChanged;
 
-            // Discover primary service based on model
-            switch (_deviceType)
-            {
-                case MODEL.CS108:
-                case MODEL.CS468:
-                    _serviceUpdate = device.GetGattService(Guid.Parse("00009800-0000-1000-8000-00805f9b34fb"));
-                    break;
+            // Discover the primary service of the protocol.
+            // BT_CSLRx000 -> 00009800, BT_CSLEx10 -> 00009802
+            string serviceUuid = RFIDProtocolMap.GetBluetoothServiceUuid(protocol);
 
-                case MODEL.CS710S:
-                case MODEL.CS203XL:
-                    // Note: the Windows Runtime GATT stack has no MTU request API
-                    // (RequestMtuAsync is a Plugin.BLE extension), the negotiated MTU is
-                    // handled by the stack itself.
-                    _serviceUpdate = device.GetGattService(Guid.Parse("00009802-0000-1000-8000-00805f9b34fb"));
-                    break;
-            }
+            _serviceUpdate = device.GetGattService(Guid.Parse(serviceUuid));
 
             if (_serviceUpdate == null)
             {

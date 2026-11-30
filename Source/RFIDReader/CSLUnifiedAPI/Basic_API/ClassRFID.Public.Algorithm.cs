@@ -58,6 +58,14 @@ namespace CSLibrary
                 case MODEL.CS710S:
                     return SetCurrentSingulationAlgorithm_CS710S(SingulationAlgorithm);
                     break;
+                case MODEL.CS203:
+                case MODEL.CS463:
+                case MODEL.CS468:
+                case MODEL.CS468INT:
+                case MODEL.CS468X:
+                case MODEL.CS468XJ:
+                case MODEL.CS203X:
+                    return SetCurrentSingulationAlgorithm_Legacy(SingulationAlgorithm);
             }
 
             return Result.FAILURE;
@@ -79,6 +87,14 @@ namespace CSLibrary
                 case MODEL.CS710S:
                     return GetCurrentSingulationAlgorithm_CS710S(ref SingulationAlgorithm);
                     break;
+                case MODEL.CS203:
+                case MODEL.CS463:
+                case MODEL.CS468:
+                case MODEL.CS468INT:
+                case MODEL.CS468X:
+                case MODEL.CS468XJ:
+                case MODEL.CS203X:
+                    return GetCurrentSingulationAlgorithm_Legacy(ref SingulationAlgorithm);
             }
 
             return Result.FAILURE;
@@ -101,6 +117,14 @@ namespace CSLibrary
                 case MODEL.CS710S:
                     return SetSingulationAlgorithmParms_CS710S(alg, parms);
                     break;
+                case MODEL.CS203:
+                case MODEL.CS463:
+                case MODEL.CS468:
+                case MODEL.CS468INT:
+                case MODEL.CS468X:
+                case MODEL.CS468XJ:
+                case MODEL.CS203X:
+                    return SetSingulationAlgorithmParms_Legacy(alg, parms);
             }
 
             return Result.FAILURE;
@@ -127,6 +151,14 @@ namespace CSLibrary
                 case MODEL.CS710S:
                     return SetFixedQParms_CS710S(QValue, ToggleTarget);
                     break;
+                case MODEL.CS203:
+                case MODEL.CS463:
+                case MODEL.CS468:
+                case MODEL.CS468INT:
+                case MODEL.CS468X:
+                case MODEL.CS468XJ:
+                case MODEL.CS203X:
+                    return SetFixedQParms_Legacy(QValue, ToggleTarget);
             }
 
             return Result.FAILURE;
@@ -147,6 +179,14 @@ namespace CSLibrary
                 case MODEL.CS710S:
                     return SetFixedQParms_CS710S(fixedQParm);
                     break;
+                case MODEL.CS203:
+                case MODEL.CS463:
+                case MODEL.CS468:
+                case MODEL.CS468INT:
+                case MODEL.CS468X:
+                case MODEL.CS468XJ:
+                case MODEL.CS203X:
+                    return SetFixedQParms_Legacy(fixedQParm);
             }
 
             return Result.FAILURE;
@@ -203,6 +243,14 @@ namespace CSLibrary
                 case MODEL.CS710S:
                     return SetDynamicQParms_CS710S(StartQValue, MinQValue, MaxQValue, ToggleTarget);
                     break;
+                case MODEL.CS203:
+                case MODEL.CS463:
+                case MODEL.CS468:
+                case MODEL.CS468INT:
+                case MODEL.CS468X:
+                case MODEL.CS468XJ:
+                case MODEL.CS203X:
+                    return SetDynamicQParms_Legacy(StartQValue, MinQValue, MaxQValue, ToggleTarget);
             }
 
             return Result.FAILURE;
@@ -222,6 +270,14 @@ namespace CSLibrary
                 case MODEL.CS710S:
                     return SetDynamicQParms_CS710S(dynParm);
                     break;
+                case MODEL.CS203:
+                case MODEL.CS463:
+                case MODEL.CS468:
+                case MODEL.CS468INT:
+                case MODEL.CS468X:
+                case MODEL.CS468XJ:
+                case MODEL.CS203X:
+                    return SetDynamicQParms_Legacy(dynParm);
             }
 
             return Result.FAILURE;

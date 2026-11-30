@@ -30,6 +30,14 @@ namespace CSLibrary
 
                 //case MODEL.CS710S:
                 //    break;
+                case MODEL.CS203:
+                case MODEL.CS463:
+                case MODEL.CS468:
+                case MODEL.CS468INT:
+                case MODEL.CS468X:
+                case MODEL.CS468XJ:
+                case MODEL.CS203X:
+                    return SetLNA_Legacy(rflna_high_comp, rflna_gain, iflna_gain, ifagc_gain);
             }
 
             return Result.FAILURE;

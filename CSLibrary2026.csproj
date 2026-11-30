@@ -77,7 +77,23 @@
     <TargetFrameworks Condition="'$(PackTargetFrameworks)' != ''">$(PackTargetFrameworks)</TargetFrameworks>
 
     <!-- TCP symbol: enables #if TCP in TCPIP HAL files -->
-    <DefineConstants>TCP</DefineConstants>
+    <DefineConstants>$(DefineConstants);TCP</DefineConstants>
+
+    <!--
+      Legacy engine symbols (Source/Legacy - the CS108/CS203X/CS463/CS468 branch).
+
+      CS468 : the legacy "CS468 family" code path. The CS463, CS203X and CS468 all
+              use the same Impinj R2000 chipset and the same MAC-register command
+              set, so the legacy build (which defines CS468) is the correct one.
+
+      WIN32 : only for .NET Framework 4.8. The legacy TCP keep-alive helper uses
+              Socket.IOControl(IOControlCode.KeepAliveValues), and IOControlCode
+              does not exist in .NET Standard / .NET Core / .NET 5+, so the symbol
+              must stay off for the Xamarin / MAUI targets. The corresponding
+              #else branch is a no-op, exactly like the legacy portable build.
+    -->
+    <DefineConstants>$(DefineConstants);CS468</DefineConstants>
+    <DefineConstants Condition="'$(TargetFramework)' == 'net48'">$(DefineConstants);WIN32</DefineConstants>
 
     <!--
       XML documentation:
@@ -111,8 +127,15 @@
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <Optimize>true</Optimize>
+  <!--
+    The Debug configuration must not be optimized. With <Optimize>true</Optimize> the
+    C# compiler inlines the small methods of the library and drops the local variables,
+    so the debugger can no longer step into the library code: F11 behaves like F10 and
+    the Locals window stays empty. The condition is on the configuration only, so it
+    also applies when the project is built with an explicit platform (x64, x86, ...).
+  -->
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+    <Optimize>false</Optimize>
   </PropertyGroup>
 
   <!--
@@ -122,40 +145,53 @@
     - WinFormsBLE HAL: excluded (WinRT API needs .NET 10 rewrite)
     - Legacy HALs: always excluded
   -->
+  <!--
+    The legacy packet structures describe the memory layout of the Intel native
+    driver (32 bit x86: [StructLayout(LayoutKind.Explicit)] with explicit
+    [FieldOffset] attributes). They are not used by the managed engine - the native
+    driver is not part of the build - and the .NET Native compiler of the UWP head
+    rejects them on x64 ("NUTC305B: Invalid offset specified by FieldOffset(4) ...
+    It must be a multiple of 8"). The file is therefore kept as reference but not
+    compiled.
+  -->
+  <ItemGroup>
+    <Compile Remove="$(CSLSourceRoot)\Source\Legacy\CSLibrary.Structures\CSLibrary.Structures.Packet.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Always exclude legacy/alternate HALs -->
-    <Compile Remove="Source/HAL/Acr.ble/**" />
-    <Compile Remove="Source/HAL/btframework/**" />
-    <Compile Remove="Source/HAL/UWP/**" />
-    <Compile Remove="Source/HAL/MvvmCross.Plugin.BLE/**" />
-    <Compile Remove="Source/HAL/WinFormsBLE/**" />
-    <Compile Remove="Source/RFIDReader/Antenna/**" />
-    <Compile Remove="Source/RFIDReader/API_EM4325/**" />
-    <Compile Remove="Source/RFIDReader/API_FM13DT160/**" />
+    <Compile Remove="$(CSLSourceRoot)\Source\HAL\Acr.ble\**" />
+    <Compile Remove="$(CSLSourceRoot)\Source\HAL\btframework\**" />
+    <Compile Remove="$(CSLSourceRoot)\Source\HAL\UWP\**" />
+    <Compile Remove="$(CSLSourceRoot)\Source\HAL\MvvmCross.Plugin.BLE\**" />
+    <Compile Remove="$(CSLSourceRoot)\Source\HAL\WinFormsBLE\**" />
+    <Compile Remove="$(CSLSourceRoot)\Source\RFIDReader\Antenna\**" />
+    <Compile Remove="$(CSLSourceRoot)\Source\RFIDReader\API_EM4325\**" />
+    <Compile Remove="$(CSLSourceRoot)\Source\RFIDReader\API_FM13DT160\**" />
     <!--
       Documents/ holds the API Reference Manual (hand-written HTML guides plus the
       generated API reference pages) and the CslApiDump tool that renders them.
       The tool has its own .csproj and must never be compiled into the library.
     -->
-    <Compile Remove="Documents/**" />
-    <EmbeddedResource Remove="Documents/**" />
-    <None Remove="Documents/**" />
-    <EmbeddedResource Remove="Source/HAL/Acr.ble/**" />
-    <EmbeddedResource Remove="Source/HAL/btframework/**" />
-    <EmbeddedResource Remove="Source/HAL/UWP/**" />
-    <EmbeddedResource Remove="Source/HAL/MvvmCross.Plugin.BLE/**" />
-    <EmbeddedResource Remove="Source/HAL/WinFormsBLE/**" />
-    <EmbeddedResource Remove="Source/RFIDReader/Antenna/**" />
-    <EmbeddedResource Remove="Source/RFIDReader/API_EM4325/**" />
-    <EmbeddedResource Remove="Source/RFIDReader/API_FM13DT160/**" />
-    <None Remove="Source/HAL/Acr.ble/**" />
-    <None Remove="Source/HAL/btframework/**" />
-    <None Remove="Source/HAL/UWP/**" />
-    <None Remove="Source/HAL/MvvmCross.Plugin.BLE/**" />
-    <None Remove="Source/HAL/WinFormsBLE/**" />
-    <None Remove="Source/RFIDReader/Antenna/**" />
-    <None Remove="Source/RFIDReader/API_EM4325/**" />
-    <None Remove="Source/RFIDReader/API_FM13DT160/**" />
+    <Compile Remove="$(CSLSourceRoot)\Documents\**" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\Documents\**" />
+    <None Remove="$(CSLSourceRoot)\Documents\**" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\Source\HAL\Acr.ble\**" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\Source\HAL\btframework\**" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\Source\HAL\UWP\**" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\Source\HAL\MvvmCross.Plugin.BLE\**" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\Source\HAL\WinFormsBLE\**" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\Source\RFIDReader\Antenna\**" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\Source\RFIDReader\API_EM4325\**" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\Source\RFIDReader\API_FM13DT160\**" />
+    <None Remove="$(CSLSourceRoot)\Source\HAL\Acr.ble\**" />
+    <None Remove="$(CSLSourceRoot)\Source\HAL\btframework\**" />
+    <None Remove="$(CSLSourceRoot)\Source\HAL\UWP\**" />
+    <None Remove="$(CSLSourceRoot)\Source\HAL\MvvmCross.Plugin.BLE\**" />
+    <None Remove="$(CSLSourceRoot)\Source\HAL\WinFormsBLE\**" />
+    <None Remove="$(CSLSourceRoot)\Source\RFIDReader\Antenna\**" />
+    <None Remove="$(CSLSourceRoot)\Source\RFIDReader\API_EM4325\**" />
+    <None Remove="$(CSLSourceRoot)\Source\RFIDReader\API_FM13DT160\**" />
   </ItemGroup>
 
   <!--
@@ -165,13 +201,13 @@
     app sources (and the Java files generated by the Xamarin.Android build).
   -->
   <ItemGroup>
-    <Compile Remove="UITest/**" />
-    <EmbeddedResource Remove="UITest/**" />
-    <None Remove="UITest/**" />
-    <AndroidJavaSource Remove="UITest/**" />
-    <JavaCompile Remove="UITest/**" />
-    <AndroidResource Remove="UITest/**" />
-    <AndroidAsset Remove="UITest/**" />
+    <Compile Remove="$(CSLSourceRoot)\UITest\**" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\UITest\**" />
+    <None Remove="$(CSLSourceRoot)\UITest\**" />
+    <AndroidJavaSource Remove="$(CSLSourceRoot)\UITest\**" />
+    <JavaCompile Remove="$(CSLSourceRoot)\UITest\**" />
+    <AndroidResource Remove="$(CSLSourceRoot)\UITest\**" />
+    <AndroidAsset Remove="$(CSLSourceRoot)\UITest\**" />
     <!--
       The .NET for Android SDK globs **/*.jar into @(AndroidLibrary) and **/*.so into
       @(AndroidNativeLibrary). The legacy Xamarin.Android builds of the UI test apps leave
@@ -179,38 +215,58 @@
       proguard files in UITest/.../BLE.Client.Droid/obj. Those would be bound into this
       library (or break the AAR creation with XACAAR7004 "Illegal characters in path").
     -->
-    <AndroidLibrary Remove="UITest/**" />
-    <AndroidAarLibrary Remove="UITest/**" />
-    <AndroidNativeLibrary Remove="UITest/**" />
-    <EmbeddedNativeLibrary Remove="UITest/**" />
-    <JavaSourceJar Remove="UITest/**" />
-    <ProguardConfiguration Remove="UITest/**" />
+    <AndroidLibrary Remove="$(CSLSourceRoot)\UITest\**" />
+    <AndroidAarLibrary Remove="$(CSLSourceRoot)\UITest\**" />
+    <AndroidNativeLibrary Remove="$(CSLSourceRoot)\UITest\**" />
+    <EmbeddedNativeLibrary Remove="$(CSLSourceRoot)\UITest\**" />
+    <JavaSourceJar Remove="$(CSLSourceRoot)\UITest\**" />
+    <ProguardConfiguration Remove="$(CSLSourceRoot)\UITest\**" />
+
+    <!--
+      Tests/ holds the (currently empty) test project. Its obj/ folder contains
+      generated AssemblyInfo.cs files; the default glob only excludes the *root*
+      obj/ and bin/ folders, so those generated files would be compiled into the
+      library and collide with this assembly's own assembly attributes (CS0579).
+    -->
+    <Compile Remove="$(CSLSourceRoot)\Tests\**" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\Tests\**" />
+    <None Remove="$(CSLSourceRoot)\Tests\**" />
+    <AndroidJavaSource Remove="$(CSLSourceRoot)\Tests\**" />
+    <JavaCompile Remove="$(CSLSourceRoot)\Tests\**" />
+    <AndroidResource Remove="$(CSLSourceRoot)\Tests\**" />
+    <AndroidAsset Remove="$(CSLSourceRoot)\Tests\**" />
+    <AndroidLibrary Remove="$(CSLSourceRoot)\Tests\**" />
+    <AndroidAarLibrary Remove="$(CSLSourceRoot)\Tests\**" />
+    <AndroidNativeLibrary Remove="$(CSLSourceRoot)\Tests\**" />
+    <EmbeddedNativeLibrary Remove="$(CSLSourceRoot)\Tests\**" />
+    <JavaSourceJar Remove="$(CSLSourceRoot)\Tests\**" />
+    <ProguardConfiguration Remove="$(CSLSourceRoot)\Tests\**" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="CSLibrary.cs" />
-    <Compile Remove="Properties/AssemblyInfo.cs" />
-    <Compile Remove="Properties/Resources.Designer.cs" />
-    <Compile Remove="Source/SystemInformation/ClassdBm2dBV.cs" />
-    <Compile Remove="Source/Tools/ClassFIFIQueue.cs" />
+    <Compile Remove="$(CSLSourceRoot)\CSLibrary.cs" />
+    <Compile Remove="$(CSLSourceRoot)\Properties\AssemblyInfo.cs" />
+    <Compile Remove="$(CSLSourceRoot)\Properties\Resources.Designer.cs" />
+    <Compile Remove="$(CSLSourceRoot)\Source\SystemInformation\ClassdBm2dBV.cs" />
+    <Compile Remove="$(CSLSourceRoot)\Source\Tools\ClassFIFIQueue.cs" />
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Remove="Properties/Resources.resx" />
+    <EmbeddedResource Remove="$(CSLSourceRoot)\Properties\Resources.resx" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Remove=".DS_Store" />
-    <None Remove="CSLibrary-UWP.projitems" />
+    <None Remove="$(CSLSourceRoot)\.DS_Store" />
+    <None Remove="$(CSLSourceRoot)\CSLibrary-UWP.projitems" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="$(CSLSourceRoot)\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Properties/" />
-    <Folder Include="Source/RFIDReader/Comm_Protocol/" />
+    <Folder Include="$(CSLSourceRoot)\Properties\" />
+    <Folder Include="$(CSLSourceRoot)\Source\RFIDReader\Comm_Protocol\" />
   </ItemGroup>
 
   <!--
@@ -262,10 +318,10 @@
   -->
   <ItemGroup Condition=" '$(TargetFramework)' == 'net48' ">
     <!-- btframework HAL in, Plugin.BLE HAL out -->
-    <Compile Remove="Source/HAL/Plugin.BLE/**" />
-    <Compile Include="Source/HAL/btframework/**/*.cs" />
+    <Compile Remove="$(CSLSourceRoot)\Source\HAL\Plugin.BLE\**" />
+    <Compile Include="$(CSLSourceRoot)\Source\HAL\btframework\**\*.cs" />
     <!-- BLETransport is built on Plugin.BLE and is not available on .NET Framework -->
-    <Compile Remove="Source/Transport/BLETransport.cs" />
+    <Compile Remove="$(CSLSourceRoot)\Source\Transport\BLETransport.cs" />
 
     <!-- Reference assemblies so the net48 target also builds on non-Windows hosts -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />

@@ -54,6 +54,9 @@ namespace CSLibrary
         /// </returns>
         public string GetModelCountry()
         {
+            if (IsLegacyModel(_deviceType))
+                return GetModelCountry_Legacy();
+
             return DEVICE.GetModelName((int)m_oem_country_code, (int)m_oem_special_country_version);
         }
 
@@ -65,6 +68,9 @@ namespace CSLibrary
         /// </returns>
         public string GetFullModelName()
         {
+            if (IsLegacyModel(_deviceType))
+                return GetFullModelName_Legacy();
+
             return m_oem_machine.ToString() + DEVICE.GetModelName((int)m_oem_country_code, (int)m_oem_special_country_version);
         }
 

@@ -7,6 +7,8 @@ using wclCommon;
 using wclBluetooth;
 using static CSLibrary.RFIDDEVICE;
 
+using CSLibrary.NetFinder;
+
 namespace CSLibrary
 {
     class IDevice
@@ -28,6 +30,7 @@ namespace CSLibrary
         wclGattCharacteristic WriteCharacteristic;
         wclGattCharacteristic ReadCharacteristic;
         // _deviceType is declared by the shared core (Source/CSLibrary.cs)
+        // _protocol is declared by the shared core as well.
 
         IDevice _device = new IDevice();
 
@@ -72,20 +75,34 @@ namespace CSLibrary
         /// Connects to a reader over Bluetooth LE.
         /// </summary>
         /// <param name="macAdd">The Bluetooth address of the reader.</param>
-        /// <param name="deviceType">The model of the reader.</param>
+        /// <param name="protocol">
+        /// The protocol of the reader, which selects the protocol implementation:
+        /// <see cref="READERPROTOCOL.BT_CSLRx000"/> for a reader that speaks the CSL
+        /// command set on an Rx000 chipset and <see cref="READERPROTOCOL.BT_CSLEx10"/>
+        /// for a reader that speaks it on an Ex10 chipset.
+        /// </param>
         /// <returns><see langword="true"/> when the connection succeeded.</returns>
-        public async Task<bool> ConnectAsync(object macAdd, MODEL deviceType)
+        public async Task<bool> ConnectAsync(object macAdd, READERPROTOCOL protocol)
         {
             if (_readerState != READERSTATE.DISCONNECT)
                 return false; // reader can not reconnect
+
+            if (!RFIDProtocolMap.IsBluetoothProtocol(protocol))
+            {
+                CSLibrary.Debug.WriteLine($"ConnectAsync: the protocol {protocol} is not a Bluetooth Low Energy protocol.");
+                return false;
+            }
 
             //            wclBluetoothRadio btdevice = (wclBluetoothRadio)device;
 
             //Client = new wclGattClient();
             Int32 Res;
 
+            // The host model drives the protocol implementation, the real reader
+            // model is read from the OEM information of the reader.
+            _deviceType = RFIDProtocolMap.GetHostModel(protocol);
+            _protocol = protocol;
 
-            _deviceType = deviceType;
             Client.Address = (long)macAdd;
             Res = Client.Connect(DeviceFinder.Radio);
             if (Res != wclErrors.WCL_E_SUCCESS)
@@ -120,11 +137,15 @@ namespace CSLibrary
             }
 
             //CS108Service = null;
+            ushort? serviceUuid = _protocol.HasValue
+                ? RFIDProtocolMap.GetBluetoothServiceUuid16(_protocol.Value)
+                : null;
+
             foreach (wclGattService Service in FServices)
             {
-                if (Service.Uuid.IsShortUuid)
-                    //if (Service.Uuid.ShortUuid == 0x9800)
-                    if (Service.Uuid.ShortUuid == 0x9800 || Service.Uuid.ShortUuid == 0x9802) // CS108=9800, CS710S=9802
+                if (Service.Uuid.IsShortUuid && serviceUuid.HasValue)
+                    // BT_CSLRx000 = 0x9800, BT_CSLEx10 = 0x9802
+                    if (Service.Uuid.ShortUuid == serviceUuid.Value)
                         CS108Service = Service;
             }
 

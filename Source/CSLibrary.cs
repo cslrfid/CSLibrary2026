@@ -138,6 +138,26 @@ namespace CSLibrary
         internal MODEL _deviceType = MODEL.UNKNOWN;
 
         /// <summary>
+        /// The protocol of the connected reader — set by the active HAL's ConnectAsync.
+        /// </summary>
+        internal READERPROTOCOL? _protocol = null;
+
+        /// <summary>
+        /// Gets the protocol of the connected reader.
+        /// </summary>
+        /// <value>
+        /// The <see cref="READERPROTOCOL"/> that the reader was connected with, or
+        /// <see langword="null"/> when no reader is connected.
+        /// </value>
+        /// <remarks>
+        /// The protocol is the one that the reader search reported and that was
+        /// passed to the connect method. It says how the reader is driven, the
+        /// reader model is available through <see cref="RFIDReader.GetModel"/> once
+        /// the reader has answered.
+        /// </remarks>
+        public READERPROTOCOL? Protocol { get { return _protocol; } }
+
+        /// <summary>
         /// Reader Operation State Event
         /// </summary>
         public event EventHandler<CSLibrary.Events.OnReaderStateChangedEventArgs> OnReaderStateChanged;
@@ -335,6 +355,12 @@ namespace CSLibrary
                 TCP_DisconnectAsync();
             else
                 BLE_DisconnectAsync();
+
+            // the legacy branch (CS463 / CS203X / CS468) owns its own socket
+            if (rfid != null)
+                rfid.Disconnect_Legacy();
+
+            _protocol = null;
         }
 
         /// <summary>

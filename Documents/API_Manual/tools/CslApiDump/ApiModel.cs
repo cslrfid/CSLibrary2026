@@ -304,6 +304,11 @@ namespace CslApiDump
             return string.Join(", ", parameters.Select(p =>
             {
                 var modifier = p.IsOut ? "out " : p.ParameterType.IsByRef ? "ref " : string.Empty;
+                if (p.IsDefined(typeof(ParamArrayAttribute), false))
+                {
+                    modifier = "params ";
+                }
+
                 var text = modifier + FriendlyName(p.ParameterType) + " " + p.Name;
                 if (p.HasDefaultValue)
                 {

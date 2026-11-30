@@ -62,7 +62,7 @@ Notes:
   - Wire inbound data: `transport.SetReceiveCallback(bytes => host.CharacteristicOnValueUpdated(bytes))` (or the current receive entry point) so shared framing/dispatch runs.
   - Start required timers/engine and invoke common init (`HardwareInit()` / equivalent) consistent with existing behavior.
   - On disconnect or connection loss, stop protocol-specific resources, then run common cleanup (`DisconnectCommon()` / equivalent) and raise the appropriate reader state events.
-- **Discovery is optional:** not all protocols have discovery (e.g. TCP may use `NetFinder`). Model discovery as an optional capability/interface rather than forcing it on every driver. A unified search façade across interfaces is proposed in `Documents/READER_DISCOVERY.md`.
+- **Discovery is optional:** not all protocols have discovery. Model discovery as an optional capability/interface rather than forcing it on every driver. The unified search across the interfaces is implemented: `CSLibrary.NetFinder.RFIDReaderFinder` (`Source/Discovery/`) collects the readers of every interface and reports them as `RFIDReaderInfo` with their `READERPROTOCOL`. A HAL that serves a new interface adds its part of the search as a partial of that class. See `Documents/READER_DISCOVERY.md`.
 - **No direct dependency from core logic to a specific HAL** except through the driver/transport abstractions and explicit registration/selection.
 
 ## Driver subfolder layout (per protocol)

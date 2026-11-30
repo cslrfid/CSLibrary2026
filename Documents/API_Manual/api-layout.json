@@ -11,7 +11,7 @@
     "CSLibrary.BluetoothIC": "reader.bluetoothIC",
     "CSLibrary.SiliconLabIC": "reader.siliconlabIC",
     "CSLibrary.DeviceFinder": "new DeviceFinder()",
-    "CSLibrary.NetFinder.NetFinder": "new NetFinder()",
+    "CSLibrary.NetFinder.RFIDReaderFinder": "the static RFIDReaderFinder class",
     "CSLibrary.ClassEM4325": "reader.rfid.EM4325",
     "CSLibrary.ClassFM13DT160": "reader.rfid.FM13DT160"
   },
@@ -32,7 +32,8 @@
     "GetCountryCode",
     "GetModelName",
     "GetModelCountry",
-    "GetFullModelName"
+    "GetFullModelName",
+    "InventoryTest"
   ],
   "pages": [
     {
@@ -508,9 +509,12 @@
         "CSLibrary.DeviceFinder+DeviceFoundEventArgs",
         "CSLibrary.DeviceFinder+SearchCompletedEventArgs",
         "CSLibrary.DeviceInformation",
-        "CSLibrary.NetFinder.DeviceFinderArgs",
-        "CSLibrary.NetFinder.DeviceInfo",
-        "CSLibrary.NetFinder.NetFinder"
+        "CSLibrary.NetFinder.READERINTERFACE",
+        "CSLibrary.NetFinder.READERPROTOCOL",
+        "CSLibrary.NetFinder.RFIDProtocolMap",
+        "CSLibrary.NetFinder.RFIDReaderFinder",
+        "CSLibrary.NetFinder.RFIDReaderFinderEventArgs",
+        "CSLibrary.NetFinder.RFIDReaderInfo"
       ]
     },
     {

@@ -17,32 +17,56 @@
 <nav class="sidebar" id="doc-nav" aria-label="Navigation"></nav>
 <main class="content">
 <h1 id="connecting-to-a-reader">Connecting to a reader</h1>
-<p class="lede">The two connection methods and what happens after the connection is
+<p class="lede">The connection methods and what happens after the connection is
 established.</p>
 
-<h2 id="the-two-connection-methods">The two connection methods</h2>
+<h2 id="the-connection-methods">The connection methods</h2>
+<p>The reader is connected with the protocol that the reader search reported. The
+application does not have to know the reader model.</p>
 <table class="members">
 <thead><tr><th class="col-member">Method</th><th class="col-description">Description</th></tr></thead>
 <tbody>
-<tr><td><code class="signature">Task&lt;bool&gt; ConnectAsync(IAdapter adapter, IDevice device, RFIDDEVICE.MODEL deviceType)</code></td>
-<td>Connects to a reader over Bluetooth LE. The model tells the library which command set the reader uses.</td></tr>
-<tr><td><code class="signature">Task&lt;bool&gt; ConnectAsync(string ipAddress, int port)</code></td>
-<td>Connects to a fixed reader over TCP/IP.</td></tr>
+<tr><td><code class="signature">Task&lt;bool&gt; ConnectAsync(IAdapter adapter, IDevice device, READERPROTOCOL protocol)</code></td>
+<td>Connects to a reader over Bluetooth LE.</td></tr>
+<tr><td><code class="signature">Task&lt;bool&gt; ConnectAsync(string ipAddress, READERPROTOCOL protocol)</code></td>
+<td>Connects to a fixed reader over TCP/IP. The port is derived from the protocol.</td></tr>
 </tbody>
 </table>
 
 <h3 id="bluetooth-le">Bluetooth LE</h3>
-<pre><code>bool connected = await reader.ConnectAsync(adapter, device, RFIDDEVICE.MODEL.CS710S);
+<pre><code>bool connected = await reader.ConnectAsync(adapter, device, readerInfo.Protocol);
 if (!connected)
 {
     // The reader refused the connection or is out of range.
 }</code></pre>
-<p>The <code>MODEL</code> value selects the command set of the reader. Use
-<code>RFIDDEVICE.MODEL.CS108</code> for the CS108, the CS468 and the other Rx000 based
-readers, and <code>RFIDDEVICE.MODEL.CS710S</code> for the CS710S and the CS203XL.</p>
 
 <h3 id="tcp-ip">TCP/IP</h3>
-<pre><code>bool connected = await reader.ConnectAsync("192.168.1.100", 2000);</code></pre>
+<pre><code>bool connected = await reader.ConnectAsync(readerInfo.IPAddress, readerInfo.Protocol);</code></pre>
+
+<h2 id="the-protocol-decides-how-the-reader-is-driven">The protocol decides how the reader is driven</h2>
+<table class="members">
+<thead><tr><th class="col-member">Protocol</th><th class="col-description">How the reader is driven</th></tr></thead>
+<tbody>
+<tr><td><code class="signature">NET_DIRECTRx000</code></td><td>The reader does not speak the CSL command set. The legacy engine drives it over the Impinj register protocol, and the reader model is read from its OEM information.</td></tr>
+<tr><td><code class="signature">NET_CSLEx10</code></td><td>The reader speaks the CSL command set on an Ex10 chipset. The real reader model is read from its OEM information.</td></tr>
+<tr><td><code class="signature">BT_CSLRx000</code></td><td>The reader speaks the CSL command set on an Rx000 chipset.</td></tr>
+<tr><td><code class="signature">BT_CSLEx10</code></td><td>The reader speaks the CSL command set on an Ex10 chipset.</td></tr>
+</tbody>
+</table>
+
+<div class="note">
+<p><strong>The protocol replaced the reader model.</strong> The earlier implementation
+of the library took a <code>RFIDDEVICE.MODEL</code> value in the connect call. The
+protocol that the search reports is now used instead, so that an application does
+not have to know the model of the reader it connects to.</p>
+</div>
+
+<h2 id="the-protocol-of-the-connected-reader">The protocol of the connected reader</h2>
+<p>The protocol that the connection uses is available on the reader itself.</p>
+<pre><code>READERPROTOCOL? protocol = reader.Protocol;</code></pre>
+<p>It is <see cref="RFIDDEVICE.MODEL"/> that reports the model of the reader that is
+connected: the readers that report their model late only do so once they have
+answered.</p>
 
 <h2 id="what-happens-during-the-connection">What happens during the connection</h2>
 <p>When the connection succeeds the library performs the hardware initialisation:
@@ -51,7 +75,7 @@ readers, and <code>RFIDDEVICE.MODEL.CS710S</code> for the CS710S and the CS203XL
 <li>the barcode scanner is powered on,</li>
 <li>the RFID radio is powered off and on again so that it starts from a known state,</li>
 <li>the Bluetooth controller and the reader hardware are queried,</li>
-<li>the radio is configured for the connected reader model,</li>
+<li>the radio is configured for the connected reader,</li>
 <li>the battery reporting is enabled.</li>
 </ul>
 <p>The <code>OnReaderStateChanged</code> event is raised with

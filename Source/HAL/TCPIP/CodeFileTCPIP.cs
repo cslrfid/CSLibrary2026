@@ -28,6 +28,8 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
+using CSLibrary.NetFinder;
+
 namespace CSLibrary
 {
     using Constants;
@@ -55,17 +57,64 @@ namespace CSLibrary
         }
 
         /// <summary>
-        /// Connects to a reader over TCP/IP.
+        /// The TCP port of the CSL command set.
+        /// </summary>
+        internal const int CslCommandSetPort = 1525;
+
+        /// <summary>
+        /// Connects to a reader over TCP/IP, using the protocol of the reader.
         /// </summary>
         /// <param name="ipAddress">The IP address of the reader.</param>
-        /// <param name="port">The TCP port the reader listens on.</param>
+        /// <param name="protocol">
+        /// The protocol of the reader, which selects the protocol implementation:
+        /// <see cref="READERPROTOCOL.NET_CSLEx10"/> for a reader that speaks the CSL
+        /// command set and <see cref="READERPROTOCOL.NET_DIRECTRx000"/> for a reader
+        /// that speaks the direct Rx000 register protocol.
+        /// </param>
         /// <returns>
         /// <see langword="true"/> when the connection has been established, <see langword="false"/> when it failed.
         /// </returns>
         /// <remarks>
+        /// The protocol is the one that the reader search reported, so the application
+        /// does not have to know the reader model to connect to it.
+        /// <para>
         /// When the call returns <see langword="true"/> the reader is initialized and the RFID, barcode and notification subsystems are ready to be used; the connection is closed with <see cref="TCP_DisconnectAsync"/>.
+        /// </para>
         /// </remarks>
-        public async Task<bool> ConnectAsync(string ipAddress, int port)
+        public async Task<bool> ConnectAsync(string ipAddress, READERPROTOCOL protocol)
+        {
+            _protocol = protocol;
+
+            switch (protocol)
+            {
+                case READERPROTOCOL.NET_CSLEx10:
+                    // The CSL command set on the Ex10 chipset. The host model drives
+                    // the Ex10 implementation, the real reader model is read from the
+                    // OEM information of the reader.
+                    _deviceType = RFIDProtocolMap.GetHostModel(protocol);
+                    return await ConnectCslAsync(ipAddress, CslCommandSetPort);
+
+                case READERPROTOCOL.NET_DIRECTRx000:
+                    // The CS463 / CS203X / CS468 family does not speak the CSL command
+                    // set: those readers use the Impinj R1000/R2000 MAC register
+                    // protocol over the Intel low level API (TCP port 1515). The
+                    // legacy engine detects the reader model from its OEM information.
+                    return await ConnectLegacyAsync(ipAddress);
+            }
+
+            CSLibrary.Debug.WriteLine($"ConnectAsync: the protocol {protocol} is not a TCP/IP protocol.");
+            return false;
+        }
+
+        /// <summary>
+        /// Connects to a reader that speaks the CSL command set.
+        /// </summary>
+        /// <param name="ipAddress">The IP address of the reader.</param>
+        /// <param name="port">The TCP port of the reader.</param>
+        /// <returns>
+        /// <see langword="true"/> when the connection has been established, <see langword="false"/> when it failed.
+        /// </returns>
+        internal async Task<bool> ConnectCslAsync(string ipAddress, int port)
         {
             if (_tcpipClient == null)
                 TCP_Init();
@@ -89,6 +138,41 @@ namespace CSLibrary
         }
 
         /// <summary>
+        /// Connects to a reader that uses the legacy protocol (CS463 / CS203X / CS468).
+        /// </summary>
+        /// <param name="ipAddress">The IP address of the reader.</param>
+        /// <returns>
+        /// <see langword="true"/> when the connection has been established, <see langword="false"/> when it failed.
+        /// </returns>
+        /// <remarks>
+        /// The reader model is detected from the OEM information the reader reports, so
+        /// the caller does not have to know it in advance.
+        /// </remarks>
+        internal async Task<bool> ConnectLegacyAsync(string ipAddress)
+        {
+            if (_sp == null)
+                _sp = new SYSTEMPARAMETERS();
+
+            _sp._ConnectionMode = CONNECTIONMODE.TCP;
+
+            if (rfid == null)
+                return false;
+
+            CSLegacy.Constants.Result result = await Task.Run(() => rfid.Connect_LegacyAutoDetect(ipAddress, 10000));
+
+            if (result != CSLegacy.Constants.Result.OK)
+                return false;
+
+            _deviceType = rfid.GetModel();
+            _readerState = READERSTATE.IDLE;
+
+            FireReaderStateChangedEvent(new Events.OnReaderStateChangedEventArgs(
+                null, Constants.ReaderCallbackType.CONNECT_SUCESS));
+
+            return true;
+        }
+
+        /// <summary>
         /// Reconnects to the reader over TCP/IP after the connection has been lost.
         /// </summary>
         /// <remarks>
@@ -104,7 +188,7 @@ namespace CSLibrary
         /// Closes the TCP/IP connection to the reader.
         /// </summary>
         /// <remarks>
-        /// The transport is released and the common disconnect handling is executed, so the reader is no longer usable until <see cref="ConnectAsync(string, int)"/> is called again.
+        /// The transport is released and the common disconnect handling is executed, so the reader is no longer usable until <see cref="ConnectAsync(string, READERPROTOCOL)"/> is called again.
         /// </remarks>
         public void TCP_DisconnectAsync()
         {

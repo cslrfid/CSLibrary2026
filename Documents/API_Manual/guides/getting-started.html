@@ -48,10 +48,15 @@ Battery battery = reader.battery;</code></pre>
 <h2 id="connect">Connect</h2>
 <p>Bluetooth LE and TCP/IP use the same object, only the connection call differs.</p>
 <pre><code>// Bluetooth LE
-await reader.ConnectAsync(adapter, device, RFIDDEVICE.MODEL.CS108);
+await reader.ConnectAsync(adapter, device, READERPROTOCOL.BT_CSLRx000);
 
 // TCP/IP
-await reader.ConnectAsync("192.168.1.100", 2000);</code></pre>
+await reader.ConnectAsync("192.168.1.100", READERPROTOCOL.NET_CSLEx10);</code></pre>
+<p>The protocol is the one that the reader search reported, so an application does
+not have to know the model of the reader it connects to:</p>
+<pre><code>await reader.ConnectAsync(adapter, device, readerInfo.Protocol);
+await reader.ConnectAsync(readerInfo.IPAddress, readerInfo.Protocol);</code></pre>
+
 <p>See <a href="discovery.html">Device discovery</a> for the details of the two
 connection methods and <a href="connection.html">Connecting to a reader</a> for the
 connection lifecycle.</p>

@@ -17,75 +17,102 @@
 <nav class="sidebar" id="doc-nav" aria-label="Navigation"></nav>
 <main class="content">
 <h1 id="device-discovery">Device discovery</h1>
-<p class="lede">Finding a reader over Bluetooth LE or over TCP/IP.</p>
+<p class="lede">Finding a reader over TCP/IP and over Bluetooth LE.</p>
 
-<h2 id="bluetooth-le">Bluetooth LE</h2>
-<p>The Bluetooth LE discovery uses <code>DeviceFinder</code>. The search runs in the
-background and reports every reader it finds.</p>
-<pre><code>using CSLibrary;
-using Plugin.BLE.Abstractions;
-using Plugin.BLE.Abstractions.Contracts;
+<p>The library has a single entry point for every reader search:
+<code>RFIDReaderFinder</code>. It searches the interfaces that the application asks
+for and reports every reader it finds through one event.</p>
 
-DeviceFinder.Initialize(adapter, bluetoothLe);
+<h2 id="the-search">The search</h2>
+<pre><code>using CSLibrary.NetFinder;
 
-DeviceFinder.OnDeviceFound += (sender, e) =&gt;
+RFIDReaderFinder.OnReaderFound += (sender, e) =&gt;
 {
-    DeviceInformation device = e.Device;
-    Console.WriteLine($"{device.Name}  {device.Rssi} dBm  {device.DeviceType}");
+    RFIDReaderInfo reader = e.Reader;
+
+    Console.WriteLine($"{reader.DeviceName}  {reader.Interface}  {reader.Protocol}");
+    Console.WriteLine($"Model {reader.Model}, candidates {string.Join(", ", reader.CandidateModels)}");
 };
 
-DeviceFinder.OnSearchCompleted += (sender, e) =&gt;
+RFIDReaderFinder.OnSearchCompleted += (sender, e) =&gt;
 {
-    if (e.TimedOut)
-        Console.WriteLine("The search finished because of the timeout.");
+    Console.WriteLine($"The search found {RFIDReaderFinder.Readers.Count} reader(s).");
 };
 
-DeviceFinder.StartDeviceSearch(ScanMode.LowLatency, 5000);
+// Every interface.
+RFIDReaderFinder.SearchDevice();
+
+// Only the interfaces the application is interested in.
+RFIDReaderFinder.SearchDevice(READERINTERFACE.NETWORK);
+RFIDReaderFinder.SearchDevice(READERINTERFACE.NETWORK, READERINTERFACE.BLUETOOTH);
 
 // ... later ...
-DeviceFinder.StopDeviceSearch();</code></pre>
+RFIDReaderFinder.StopSearch();</code></pre>
 
-<h3 id="the-device-information">The device information</h3>
+<p>The search runs until <code>StopSearch()</code> is called. The readers of the last
+search are held in <code>RFIDReaderFinder.Readers</code> and are removed when a new
+search starts.</p>
+
+<h2 id="bluetooth-low-energy">Bluetooth Low Energy</h2>
+<p>The Bluetooth search needs the BLE adapter of the platform. Hand it over to the
+library once, before the first search.</p>
+<pre><code>using Plugin.BLE.Abstractions;
+using Plugin.BLE.Abstractions.Contracts;
+
+DeviceFinder.Initialize(adapter, bluetoothLe);</code></pre>
+<div class="note">
+<p>When the adapter has not been handed over, the Bluetooth part of the search is
+skipped and the TCP/IP part of the search still runs. The search never fails
+because of a missing adapter.</p>
+</div>
+
+<h2 id="the-protocol-of-a-reader">The protocol of a reader</h2>
+<p>A reader is identified by its <code>READERPROTOCOL</code>: the protocol decides
+how the reader is driven, so the application does not have to know the reader model
+to connect to it.</p>
 <table class="members">
-<thead><tr><th class="col-member">Member</th><th class="col-description">Description</th></tr></thead>
+<thead><tr><th class="col-member">Protocol</th><th class="col-description">Description</th></tr></thead>
 <tbody>
-<tr><td><code class="signature">string Id</code></td><td>The platform identifier of the device.</td></tr>
-<tr><td><code class="signature">string Name</code></td><td>The friendly name of the device.</td></tr>
-<tr><td><code class="signature">RFIDDEVICE.MODEL DeviceType</code></td><td>The reader model that the name identifies.</td></tr>
-<tr><td><code class="signature">int Rssi</code></td><td>The signal strength of the advertisement that the reader was found with.</td></tr>
-<tr><td><code class="signature">IDevice NativeDevice</code></td><td>The underlying platform device, used when connecting.</td></tr>
+<tr><td><code class="signature">READERPROTOCOL.NET_DIRECTRx000</code></td><td>TCP/IP, direct Rx000 register commands (CS463, CS203X, CS468 family).</td></tr>
+<tr><td><code class="signature">READERPROTOCOL.NET_CSLEx10</code></td><td>TCP/IP, CSL command set on the Ex10 chipset (CS203XL).</td></tr>
+<tr><td><code class="signature">READERPROTOCOL.BT_CSLRx000</code></td><td>Bluetooth Low Energy, CSL command set on the Rx000 chipset (CS108, CS463).</td></tr>
+<tr><td><code class="signature">READERPROTOCOL.BT_CSLEx10</code></td><td>Bluetooth Low Energy, CSL command set on the Ex10 chipset (CS710S, CS203XL).</td></tr>
 </tbody>
 </table>
 
-<h2 id="tcp-ip">TCP/IP</h2>
-<p>A fixed reader announces itself with a UDP broadcast. <code>NetFinder</code> collects
-the announcements.</p>
-<pre><code>using CSLibrary.NetFinder;
+<p>The interface on which a reader was found is reported by
+<code>RFIDReaderInfo.Interface</code>.</p>
+<table class="members">
+<thead><tr><th class="col-member">Interface</th><th class="col-description">Description</th></tr></thead>
+<tbody>
+<tr><td><code class="signature">READERINTERFACE.NETWORK</code></td><td>The reader is reachable over TCP/IP.</td></tr>
+<tr><td><code class="signature">READERINTERFACE.BLUETOOTH</code></td><td>The reader is reachable over Bluetooth Low Energy.</td></tr>
+<tr><td><code class="signature">READERINTERFACE.USB</code></td><td>Reserved, not implemented yet.</td></tr>
+<tr><td><code class="signature">READERINTERFACE.SERIAL</code></td><td>Reserved, not implemented yet.</td></tr>
+</tbody>
+</table>
 
-NetFinder.OnSearchCompleted += (sender, e) =&gt;
-{
-    Console.WriteLine($"{e.DeviceName}  {e.IPAddress}  {e.Port}");
-};
-
-NetFinder.SearchDevice();
-
-// ... later ...
-NetFinder.StopSearch();</code></pre>
-
-<h3 id="the-device-information">The device information</h3>
+<h2 id="the-reader-information">The reader information</h2>
 <table class="members">
 <thead><tr><th class="col-member">Member</th><th class="col-description">Description</th></tr></thead>
 <tbody>
-<tr><td><code class="signature">string IPAddress</code></td><td>The IP address that the reader announced.</td></tr>
-<tr><td><code class="signature">string MacAddress</code></td><td>The MAC address of the reader.</td></tr>
-<tr><td><code class="signature">string DeviceName</code></td><td>The friendly name of the reader.</td></tr>
-<tr><td><code class="signature">ushort Port</code></td><td>The TCP port that the reader listens on.</td></tr>
+<tr><td><code class="signature">READERPROTOCOL Protocol</code></td><td>The protocol that is used to talk to the reader. This is the value that is passed to the connect call.</td></tr>
+<tr><td><code class="signature">READERINTERFACE Interface</code></td><td>The interface the reader has been found on.</td></tr>
+<tr><td><code class="signature">RFIDDEVICE.MODEL Model</code></td><td>The reader model, when the search can determine it. It is <code>MODEL.UNKNOWN</code> when it cannot.</td></tr>
+<tr><td><code class="signature">IList&lt;RFIDDEVICE.MODEL&gt; CandidateModels</code></td><td>Every model that can speak the protocol. The Bluetooth service UUID that identifies the Rx000 chipset is shared by the CS108 and the CS463, so the search cannot always tell them apart.</td></tr>
+<tr><td><code class="signature">string IPAddress</code></td><td>The IP address, for the readers that have been found over TCP/IP.</td></tr>
+<tr><td><code class="signature">string MacAddress</code></td><td>The MAC address, for the readers that report one.</td></tr>
+<tr><td><code class="signature">string DeviceName</code></td><td>The name of the reader.</td></tr>
+<tr><td><code class="signature">string DeviceId</code></td><td>The identifier that the platform gave to the reader.</td></tr>
+<tr><td><code class="signature">int Rssi</code></td><td>The signal strength in dBm, for the readers that have been found over Bluetooth LE.</td></tr>
+<tr><td><code class="signature">ushort Port</code></td><td>The UDP port the discovery answer came from. It is not the port the reader accepts connections on.</td></tr>
 </tbody>
 </table>
 
 <div class="note">
-<p>The search methods are static. <code>NetFinder.Devices</code> holds the readers that
-were found so far and <code>NetFinder.ClearDeviceList()</code> empties it.</p>
+<p>The readers that use the legacy protocol report their model when they are
+connected, so the model is only known after the connection has been
+established.</p>
 </div>
 
 <p>See <a href="connection.html">Connecting to a reader</a> for the next step.</p>

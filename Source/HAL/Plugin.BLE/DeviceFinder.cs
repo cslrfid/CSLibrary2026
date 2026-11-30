@@ -22,6 +22,7 @@ SOFTWARE.
 
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
@@ -60,6 +61,15 @@ namespace CSLibrary
         private static ScanMode _scanMode = ScanMode.LowLatency;
         private static Timer _scanTimer;
         private static readonly List<DeviceInformation> _devices = new List<DeviceInformation>();
+
+        // The model of the readers that have been detected. The readers advertise
+        // different packets, so the model of a reader is remembered.
+        private static readonly Dictionary<string, MODEL> _detectedModels = new Dictionary<string, MODEL>();
+
+        // Remark: the diagnostic messages of the detection are written once for
+        // every device, so that they do not drown the debug output. Comment the
+        // two "Remark" blocks below to switch them off completely.
+        private static readonly HashSet<string> _reportedDevices = new HashSet<string>();
 
         // Events
         private static event EventHandler<DeviceFoundEventArgs> _onDeviceFound;
@@ -179,6 +189,17 @@ namespace CSLibrary
         /// </summary>
         public static bool IsScanning => _isScanning;
 
+        /// <summary>
+        /// Whether the finder has been initialized with the BLE adapter of the
+        /// platform.
+        /// </summary>
+        /// <remarks>
+        /// The unified reader search of the library uses this to skip the Bluetooth
+        /// Low Energy part of the search when the application has not initialized the
+        /// BLE adapter.
+        /// </remarks>
+        internal static bool IsInitialized => _adapter != null && _bluetoothLe != null;
+
         #endregion
 
         #region Private Methods
@@ -223,42 +244,219 @@ namespace CSLibrary
         /// </summary>
         private static MODEL DetectDeviceModel(IDevice device)
         {
+            string deviceId = device.Id.ToString();
+
+            // The readers advertise different packets: some of them carry the
+            // service UUID of the reader and some of them carry the name and the
+            // manufacturer data only. The model of a reader is remembered, so
+            // that a reader is not lost when it is advertised without its service.
+            lock (_detectedModels)
+            {
+                MODEL known;
+
+                if (_detectedModels.TryGetValue(deviceId, out known))
+                    return known;
+            }
+
             foreach (var record in device.AdvertisementRecords)
             {
-                // CS108 / CS710S use CSL-specific service UUIDs in advertisement
-                if (record.Data.Length == 2)
-                {
-                    // 2-byte service UUID
-                    // Android / iOS byte order: MSB first
-                    if (record.Data[0] == 0x98 && record.Data[1] == 0x00)
-                        return MODEL.CS108;
+                MODEL model = DetectModelFromAdvertisementRecord(record.Data);
 
-                    if ((record.Data[0] == 0x98 && record.Data[1] == 0x02) || // iOS/Android alt
-                        (record.Data[0] == 0x53 && record.Data[1] == 0x50))   // Android
-                        return MODEL.CS710S;
-                }
-                else if (record.Data.Length == 16)
+                if (model != MODEL.UNKNOWN)
                 {
-                    // 128-bit service UUID
-                    var uuid = new Guid(record.Data);
-                    if (uuid == Guid.Parse("00009800-0000-1000-8000-00805f9b34fb"))
-                        return MODEL.CS108;
-                    if (uuid == Guid.Parse("00009802-0000-1000-8000-00805f9b34fb"))
-                        return MODEL.CS710S;
+                    lock (_detectedModels)
+                    {
+                        _detectedModels[deviceId] = model;
+                    }
+
+                    // Remark: the diagnostic message of the detection.
+                    System.Diagnostics.Debug.WriteLine($"[DeviceFinder] {device.Name} ({device.Id}) advertises the service of the {model}");
+                    return model;
                 }
             }
 
             // Fallback: check by MAC address prefix (CSL OUI-based)
-            string address = device.NativeDevice.ToString().ToUpperInvariant();
-            if (address.StartsWith("3C:A3:08") || // CS108 OUI
-                address.StartsWith("6C:79:B8") ||
-                address.StartsWith("7C:01:0A") ||
-                address.StartsWith("C8:FD:19"))
+            string address = GetMacAddress(device);
+
+            if (address.StartsWith("3CA308") || address.StartsWith("6C79B8") ||
+                address.StartsWith("7C010A") || address.StartsWith("C8FD19"))
                 return MODEL.CS108;
-            if (address.StartsWith("84:C6:92")) // CS710S OUI
+
+            if (address.StartsWith("84C692")) // CS710S OUI
                 return MODEL.CS710S;
 
+            // Remark: the diagnostic message of the detection. It is written once
+            // for every device, because the readers advertise continuously.
+            lock (_reportedDevices)
+            {
+                if (_reportedDevices.Add(deviceId))
+                    System.Diagnostics.Debug.WriteLine($"[DeviceFinder] {device.Name} ({device.Id}) is not a CSL reader, advertisement records: {DumpAdvertisementRecords(device)}");
+            }
+
             return MODEL.UNKNOWN;
+        }
+
+        /// <summary>
+        /// Writes the advertisement records of a device to the debug output.
+        /// </summary>
+        private static string DumpAdvertisementRecords(IDevice device)
+        {
+            StringBuilder builder = new StringBuilder();
+
+            try
+            {
+                foreach (var record in device.AdvertisementRecords)
+                {
+                    if (builder.Length > 0)
+                        builder.Append(", ");
+
+                    builder.Append(record.Data.Length);
+                    builder.Append(" bytes: ");
+
+                    foreach (byte value in record.Data)
+                    {
+                        builder.Append(value.ToString("X2"));
+                        builder.Append(' ');
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // The platform does not deliver the advertisement records.
+            }
+
+            return builder.ToString();
+        }
+
+        /// <summary>
+        /// The service UUID of the CSL command set on an Rx000 chipset (the CS108
+        /// and the CS463).
+        /// </summary>
+        private static readonly Guid Cs108ServiceUuid = new Guid("00009800-0000-1000-8000-00805f9b34fb");
+
+        /// <summary>
+        /// The service UUID of the CSL command set on an Ex10 chipset (the CS710S
+        /// and the CS203XL).
+        /// </summary>
+        private static readonly Guid Cs710SServiceUuid = new Guid("00009802-0000-1000-8000-00805f9b34fb");
+
+        /// <summary>
+        /// Detects the reader model from the data of one advertisement record.
+        /// </summary>
+        /// <remarks>
+        /// The CSL readers advertise the UUID of their service:
+        /// <list type="bullet">
+        /// <item><description>0x9800 for the Rx000 chipset (the CS108 and the CS463).</description></item>
+        /// <item><description>0x9802 for the Ex10 chipset (the CS710S and the CS203XL).</description></item>
+        /// </list>
+        /// The byte order of the advertisement depends on the platform: Android and
+        /// iOS report the 16 bit UUID most significant byte first, UWP reports it
+        /// least significant byte first, so both orders are accepted. The 128 bit
+        /// UUID is accepted in the network order and in the order that the GUID of
+        /// the platform uses.
+        /// </remarks>
+        private static MODEL DetectModelFromAdvertisementRecord(byte[] data)
+        {
+            if (data == null)
+                return MODEL.UNKNOWN;
+
+            if (data.Length == 2)
+            {
+                // 16 bit service UUID.
+                if ((data[0] == 0x98 && data[1] == 0x00) || (data[0] == 0x00 && data[1] == 0x98))
+                    return MODEL.CS108;
+
+                if ((data[0] == 0x98 && data[1] == 0x02) || (data[0] == 0x02 && data[1] == 0x98))
+                    return MODEL.CS710S;
+
+                if ((data[0] == 0x53 && data[1] == 0x50) || (data[0] == 0x50 && data[1] == 0x53))
+                    return MODEL.CS710S;
+
+                return MODEL.UNKNOWN;
+            }
+
+            if (data.Length == 4)
+            {
+                // The serial port profile of the BLE stack (0x180D) with the service
+                // UUID of the CSL command set.
+                if ((data[0] == 0x18 && data[1] == 0x0D && data[2] == 0x98 && data[3] == 0x02) ||
+                    (data[0] == 0x02 && data[1] == 0x98 && data[2] == 0x0D && data[3] == 0x18))
+                    return MODEL.CS710S;
+
+                return MODEL.UNKNOWN;
+            }
+
+            if (data.Length == 16)
+            {
+                // 128 bit service UUID.
+                Guid uuid = new Guid(data);
+
+                if (uuid == Cs108ServiceUuid || ToNetworkOrderGuid(data) == Cs108ServiceUuid)
+                    return MODEL.CS108;
+
+                if (uuid == Cs710SServiceUuid || ToNetworkOrderGuid(data) == Cs710SServiceUuid)
+                    return MODEL.CS710S;
+            }
+
+            return MODEL.UNKNOWN;
+        }
+
+        /// <summary>
+        /// Converts a 128 bit UUID from the network order into the order that the
+        /// GUID of the platform uses.
+        /// </summary>
+        private static Guid ToNetworkOrderGuid(byte[] data)
+        {
+            byte[] bytes = (byte[])data.Clone();
+
+            // The first three groups of a GUID are stored in the little endian
+            // order by .NET, the last group is stored as it is.
+            Array.Reverse(bytes, 0, 4);
+            Array.Reverse(bytes, 4, 2);
+            Array.Reverse(bytes, 6, 2);
+
+            return new Guid(bytes);
+        }
+
+        /// <summary>
+        /// Gets the MAC address of a discovered device.
+        /// </summary>
+        /// <remarks>
+        /// The MAC address is not available on every platform, so the result is
+        /// empty when the device does not report one. The hexadecimal digits of the
+        /// address are returned without the separators of the platform.
+        /// </remarks>
+        private static string GetMacAddress(IDevice device)
+        {
+            string text = null;
+
+            try
+            {
+                if (device.NativeDevice != null)
+                    text = device.NativeDevice.ToString();
+            }
+            catch (Exception)
+            {
+                // The platform does not deliver the native device.
+            }
+
+            if (string.IsNullOrEmpty(text))
+                return string.Empty;
+
+            // Only a MAC address carries the separators of the platform, the
+            // identifier of the BLE stack is a GUID without them.
+            if (text.IndexOf(':') < 0 && text.IndexOf('-') < 0)
+                return string.Empty;
+
+            StringBuilder builder = new StringBuilder();
+
+            foreach (char character in text)
+            {
+                if (Uri.IsHexDigit(character))
+                    builder.Append(char.ToUpperInvariant(character));
+            }
+
+            return builder.ToString();
         }
 
         private static void StopSearchOnTimeout(object state)
@@ -275,6 +473,18 @@ namespace CSLibrary
             if (_adapter != null)
             {
                 _adapter.DeviceAdvertised -= OnDeviceAdvertised;
+
+                // The scan of the BLE stack has to be stopped as well. A running
+                // advertisement watcher interferes with the connection of the reader:
+                // the connection of the reader fails while the scan is running.
+                try
+                {
+                    _ = _adapter.StopScanningForDevicesAsync();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("[DeviceFinder] StopScanning failed: " + ex.Message);
+                }
             }
 
             _scanTimer?.Dispose();

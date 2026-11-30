@@ -49,6 +49,11 @@ namespace CSLibrary.Structures
             get { return new S_DATA(m_pData); }
             set { m_pData = value.ToUshorts(); }
         }
+        /// <summary>
+        /// The number of times the read operation is retried before it fails.
+        /// </summary>
+        public UInt32 retryCount = 0;
+
     }
     /// <summary>
     /// Read EPC structures, configure this before read current EPC

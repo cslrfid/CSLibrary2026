@@ -19,12 +19,42 @@
 - Different Visual Studio / .NET SDK versions may be used to compile different target frameworks (e.g. older targets such as .NET Standard 2.0/2.1 in Visual Studio 2022, .NET 10 targets in Visual Studio 2026). Use a toolchain that supports the specific TFM you are building.
 - Any source/resource file that must be part of the build must be explicitly included/referenced in `CSLibrary2026.csproj`; keep project item declarations accurate when adding/removing files.
 - Current target frameworks (from csproj): `netstandard2.0;netstandard2.1;net48;net10.0;net10.0-windows10.0.19041.0;net10.0-android;net10.0-ios`. Mac Catalyst is intentionally **not** a target (the app line ships Android / iOS / Windows only; the MAUI apps' `net10.0-maccatalyst` head therefore resolves the platform-neutral `net10.0` assembly). `<EnableWindowsTargeting>true</EnableWindowsTargeting>`. The `net10.0*` targets are only added when the SDK in use is .NET 10 or newer (Visual Studio 2022 resolves to the .NET 9 SDK and cannot evaluate `net10.0-android`, which breaks restore for the Xamarin UI test apps). The Windows target carries an explicit platform version so the Windows Runtime projections are referenced — without it NuGet resolves Plugin.BLE's netstandard2.0 stub, which throws `NotImplementedInReferenceAssembly` at runtime.
-- Target/platform intent (see `README.md`): support Android, iOS, and Windows across their environments (including WinForms/UWP/MAUI where applicable); plan to support ARM Linux as well. **Preferred:** a single `CSLibrary2026.csproj` serving all platforms to keep behavior consistent across the many existing UI/app variants, but feasibility (especially for targets with different project systems/toolchains such as UWP or .NET Framework-specific needs) is currently uncertain—evaluate multi-targeting/conditions first and split into separate project files only if required, while sharing the same `Source/` where possible. Keep csproj as the source of truth when adding/changing TFMs or conditionals.
 - Common commands (run from repo root):
   - `dotnet restore CSLibrary2026.csproj`
   - `dotnet build CSLibrary2026.csproj -c Release`
   - `dotnet build CSLibrary2026.csproj -c Release -f netstandard2.0` (or other TFM)
   - `dotnet pack CSLibrary2026.csproj -c Release -o .\nupkg`
+
+## Build & distribution matrix
+
+> Keep this matrix in sync with the `## Build flavours` section in `README.md`.
+
+### NuGet package (Bluetooth via Plugin.BLE)
+
+| Target framework | UI framework | Supported OS | Interfaces |
+|---|---|---|---|
+| `netstandard2.0` | Xamarin | Windows UWP 10~11 / Android / iOS (no TLS 1.3) | BLE / TCP |
+| `netstandard2.1` | Xamarin | Android / iOS (TLS 1.3) | BLE / TCP |
+| `net10.0` | MAUI | Windows 10~11 / Android / iOS | BLE / TCP |
+
+### Source build with a build option (Bluetooth via external btframework / WCL library)
+
+| Target framework | UI framework | Supported OS | Interfaces |
+|---|---|---|---|
+| `net48` | WinForms | Windows 7~11 desktop (WinCE/WinXP may be possible) | BLE / TCP; USB / Serial Port in design |
+
+### Source build with a build option (Bluetooth via WinRT API)
+
+| Target framework | UI framework | Supported OS | Interfaces |
+|---|---|---|---|
+| `net10.0` (WinForms, `net10.0-windows10.0.19041.0`) | WinForms | Windows 10~11 desktop | BLE / TCP; Serial Port in design |
+
+- **Published NuGet package (Plugin.BLE flavour only):** `lib/netstandard2.0`, `lib/netstandard2.1`, `lib/net10.0`, `lib/net10.0-android*`, `lib/net10.0-ios*`, `lib/net10.0-windows10.0.19041*` (see `nuget/README.md`). Mac Catalyst is not a target.
+- **HAL selection / build option (current mechanism):** `net48` selects `Source/HAL/btframework` (WCL) automatically for that TFM in `CSLibrary2026.csproj`; the WinRT flavour for a WinForms build uses `Source/HAL/WinFormsBLE` (Windows Runtime GATT, no third-party dependency) but currently requires manually editing `CSLibrary2026.csproj` ItemGroups (see `README.md` "BLE HAL selection"). A command-line build option/switch is not implemented yet. BLE HALs are mutually exclusive (each provides the same `HighLevelInterface` partial members and `CSLibrary.DeviceFinder` API).
+- **Not published to NuGet:** the `net48` (btframework) flavour sets `IncludeBuildOutput=false`/`SuppressDependenciesWhenPacking=true`; the `WinFormsBLE` flavour is not compiled into the default project/package and would require a separate package id to ship (MAUI Windows and WinForms on .NET 10 both resolve `net10.0-windows*`).
+- **USB / Serial Port:** in design, not implemented yet. The embedded legacy engine stubs these transports (`Source/Legacy/CSLibrary.Comm/CodeFileCommUnsupported.cs`); Windows-only reference implementation is in `S:\Projects\GitHub\CSLibrary\CSLibrary`.
+- **Connect API signatures differ by HAL:** e.g. Plugin.BLE `ConnectAsync(IAdapter, IDevice, MODEL)`, btframework `ConnectAsync(object macAdd, MODEL)`, WinFormsBLE `ConnectAsync(BluetoothLEDevice, MODEL)`—applications must follow the selected HAL/API.
+- **Platform intent:** prefer a single `CSLibrary2026.csproj` to keep behavior consistent across existing UI/app variants; evaluate multi-targeting/conditions first and split project files only if required while sharing `Source/` where possible. ARM Linux support is planned (no Linux TFM in `CSLibrary2026.csproj` yet).
 
 ## Source layout & architecture
 - Main entry/types: `Source/CSLibrary.cs` (`CSLibrary.HighLevelInterface`) composes subsystems (`rfid`, `barcode`, `notification`, `bluetoothIC`, `battery`, etc.).
@@ -33,6 +63,9 @@
 - Transport/connection modes in this repo currently include BLE and TCP/IP (`Transport/ITransport`, `BLETransport`, `TCPTransport`; see `README.md` and `Source/CSLibrary.cs` connection/disconnect paths). Network interface support expected across the library line: **Bluetooth (4/5), TCP/IP, Serial, USB**.
 - Serial/USB reference/porting guidance: see `S:\Projects\GitHub\CSLibrary\CSLibrary` (contains CS203 connection code using Serial and USB).
 - HAL notes (csproj): `Source/HAL/Plugin.BLE` and `Source/HAL/TCPIP` are included; legacy/alternate HALs and some API folders are explicitly removed from compilation (e.g. `Acr.ble`, `btframework`, `UWP`, `MvvmCross.Plugin.BLE`, `WinFormsBLE`, `API_EM4325`, `API_FM13DT160`, etc.). `TCP` is defined globally via `<DefineConstants>TCP</DefineConstants>`. Target HAL driver model (plug-in, one protocol per `Source/HAL/<DriverName>/`, multiple/single selectable): see `Documents/HAL_DRIVER_FORMAT.md` (current flow via `ITransport` + HAL partials and proposed driver contract/registration).
+- Legacy engine branch (CS463 / CS203X / CS468): `Source/Legacy/` holds the original CSL reader library (the `CSLibrary` repository) - it speaks the Impinj R1000/R2000 "MAC register" protocol over the **Intel low level API** (TCP port 1515), which the CSL command set of the RX000/Ex10 branches does not. It is embedded in this assembly under the `CSLegacy.*` namespaces and used as the protocol engine of the branch; the bridge is `Source/RFIDReader/CSLUnifiedAPI/Legacy_API/` (`ClassRFID.Legacy.cs` = the implementation, `ClassRFID.Legacy.Convert.cs` = the type conversions). The unified API stays the only public surface. The USB and the Serial transports of the engine are stubbed out (`Source/Legacy/CSLibrary.Comm/CodeFileCommUnsupported.cs`). See `Source/Legacy/README.md`.
+- The legacy root namespace is `CSLegacy` and **not** `CSLibrary.Legacy`: the unified root namespace already declares types with the same names (`Operation`, `RegionCode`, `TagCallbackInfo`, `Timer`, ...), and C# resolves a simple type name against the enclosing namespaces *before* the file level `using` directives, so a nested namespace would silently bind to the unified types.
+- The readers of the legacy branch answer the discovery broadcast on **UDP port 3040** (`CSLibrary.NetFinder.CS463.NetFinder`), the CS203XL on **UDP port 3050** (`CSLibrary.NetFinder.CS203XL.NetFinder`). Both are driven by the unified search `CSLibrary.NetFinder.RFIDReaderFinder` (`Source/Discovery/`), which reports every reader as an `RFIDReaderInfo` with its `READERPROTOCOL`; the protocol replaces the reader model in the connect phase.
 - HAL selection per target framework (csproj): the `net48` target (WinForms desktop app) uses the **btframework** HAL instead of Plugin.BLE — Plugin.BLE 3.x cannot run on .NET Framework. `Source/HAL/btframework/**` is compiled for `net48` only and `Source/HAL/Plugin.BLE/**` plus `Source/Transport/BLETransport.cs` are excluded for it. Both HALs provide the same `HighLevelInterface` partial members and the same `CSLibrary.DeviceFinder` API, so they are mutually exclusive. The btframework HAL needs the WCL assemblies in `Source/HAL/btframework/` (`wclBluetoothFramework.dll`, `wclCommon.dll`, `wclCommunication.dll`).
 
 ## CI / branching / packaging

@@ -43,7 +43,7 @@ namespace CSLibrary
         /// <summary>
         /// Establish a connection.
         /// Concrete argument types differ per transport:
-        ///   BLE: ConnectAsync((IAdapter adapter, IDevice device, MODEL model))
+        ///   BLE: ConnectAsync((IAdapter adapter, IDevice device, READERPROTOCOL protocol))
         ///   TCP: ConnectAsync((string ipAddress, int port))
         /// This is typed as object[] for interface neutrality — each
         /// transport casts and validates its own arguments.
