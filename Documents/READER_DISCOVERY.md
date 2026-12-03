@@ -83,6 +83,39 @@ Therefore `RFIDReaderInfo.Model` is `MODEL.UNKNOWN` for those readers and
 must not load a reader configuration from the model before the connection is
 established.
 
+## The reader type
+
+The search reports the protocol of a reader, not its model. An application that shows
+the reader in a list needs a name for it, and the protocol alone is not a model
+number. `CSLibrary.Tools.RFIDReaderTypeMap`
+(`Source/Tools/ClassRFIDReaderTypeMap.cs`) turns the protocol into that name:
+
+```csharp
+string readerType = RFIDReaderTypeMap.GetReaderType(reader.Protocol);
+```
+
+The reader type is resolved to the reader models of the current reader line - the
+CS108, the CS710S, the CS203XL and the CS463:
+
+| Protocol | Reader type |
+|---|---|
+| `NET_DIRECTRx000` | `CS463` |
+| `NET_CSLEx10` | `CS203XL` |
+| `BT_CSLRx000` | `CS108 / CS463` |
+| `BT_CSLEx10` | `CS710S / CS203XL` |
+
+The reader type is the reader model when the protocol identifies a single model of
+the reader line. A protocol that is spoken by more than one model - the Bluetooth LE
+protocols are spoken by a handheld reader and by a fixed reader - shows every model
+of the reader line that speaks it, separated by `RFIDReaderTypeMap.ModelSeparator`.
+
+A protocol that no model of the reader line speaks falls back to the command set
+family of the protocol - `CSLEx10`, `CSLRx000` or `DIRECTRx000` - which is the part
+of the protocol name behind the interface prefix.
+
+Every application of the reader family uses this map, so a reader is named the same
+way in every application.
+
 ## The API
 
 ```csharp
@@ -159,6 +192,7 @@ RFIDReaderFinder.SearchDevice(READERINTERFACE.NETWORK, READERINTERFACE.BLUETOOTH
 | `Source/HAL/Plugin.BLE/ClassRFIDReaderFinder.BLE.cs` | the Bluetooth LE part, Plugin.BLE |
 | `Source/HAL/btframework/ClassRFIDReaderFinder.BLE.cs` | the Bluetooth LE part, 32feet |
 | `Source/HAL/WinFormsBLE/ClassRFIDReaderFinder.BLE.cs` | the Bluetooth LE part, Windows Runtime |
+| `Source/Tools/ClassRFIDReaderTypeMap.cs` | protocol to reader type mapping |
 
 The finder is a partial class, so the search of an interface is implemented in the HAL
 folder of that interface and the core does not depend on a concrete transport.
