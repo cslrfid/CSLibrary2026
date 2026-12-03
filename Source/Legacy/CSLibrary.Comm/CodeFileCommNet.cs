@@ -1019,7 +1019,7 @@ namespace CSLegacy
         {
             byte[] CMDBuf = new byte[10];
             Random myRand = new Random();
-            UdpClient NetFind = new UdpClient();
+            UdpClient NetFind = new UdpClient(new IPEndPoint(System.Net.IPAddress.Any, 0));
             IPEndPoint RemoteIpEndPoint = new IPEndPoint(System.Net.IPAddress.Parse("255.255.255.255"), 3040);
 
             CMDBuf[0] = 0x00;
@@ -1041,7 +1041,7 @@ namespace CSLegacy
             try
             {
                 IPEndPoint RemoteIpEndPoint = new IPEndPoint(System.Net.IPAddress.Parse("255.255.255.255"), 3041);
-                UdpClient udpClient = new UdpClient();          // UDP 3041
+                UdpClient udpClient = new UdpClient(new IPEndPoint(IPAddress.Any, 0));          // UDP 3041
                 DateTime timeout = DateTime.Now.AddSeconds(1);
 
                 byte[] UdpBuf = new byte[4 + RecvBuf.Length];
@@ -1074,7 +1074,7 @@ namespace CSLegacy
             try
             {
                 IPEndPoint RemoteIpEndPoint = new IPEndPoint(System.Net.IPAddress.Parse(IPaddress), 3041);
-                UdpClient udpClient = new UdpClient();          // UDP 3041
+                UdpClient udpClient = new UdpClient(new IPEndPoint(IPAddress.Any, 0));          // UDP 3041
                 DateTime timeout = DateTime.Now.AddSeconds(1);
 
                 Byte[] UdpBuf = new byte[4 + RecvBuf.Length];
@@ -1106,7 +1106,7 @@ namespace CSLegacy
 
         private static bool Net_UDP_SendBCmd(long IPaddress, byte[] sendbuf, int len, byte[] RecvBuf)
         {
-            UdpClient udpClient = new UdpClient();          // UDP 3041
+            UdpClient udpClient = new UdpClient(new IPEndPoint(System.Net.IPAddress.Any, 0));          // UDP 3041
             IAsyncResult AsyncResult = null;
             Byte[] UdpBuf = new byte[4 + RecvBuf.Length];
 
@@ -1155,7 +1155,7 @@ namespace CSLegacy
             int retry = 100000;
             Random rand = new Random();
             int m_rand;
-            UdpClient udpClient = new UdpClient();          // UDP 3040
+            UdpClient udpClient = new UdpClient(new IPEndPoint(IPAddress.Any, 0));          // UDP 3040
             IAsyncResult AsyncResult = null;
             Byte[] UdpBuf = new byte[4096];
             Byte[] bdirectSeatchCmd = new byte[4] { 0, 0, 0, 0 };
@@ -1228,7 +1228,7 @@ namespace CSLegacy
 
                 try
                 {
-                    udpClient = new UdpClient();          // UDP 3040
+                    udpClient = new UdpClient(new IPEndPoint(System.Net.IPAddress.Any, 0));          // UDP 3040
                     udpClient.Send(bdirectSeatchCmd, 4, RemoteIpEndPoint);
                     AsyncResult = udpClient.Client.BeginReceive(UdpBuf, 0, UdpBuf.Length, SocketFlags.None, null, null);
 

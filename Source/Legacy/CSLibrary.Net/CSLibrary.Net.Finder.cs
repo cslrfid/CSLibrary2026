@@ -358,6 +358,18 @@ namespace CSLegacy.Net
 #if WIN32
                 m_broadcast.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.DontRoute, 1);
 #endif
+                // The socket has to be bound explicitly before it can receive.
+                // .NET Framework bound it implicitly with the first send, but .NET Core
+                // and later (.NET 5+, so also .NET for Android and iOS) throw
+                // "You must call the Bind method before performing this operation."
+                // (InvalidOperationException) in Socket.ReceiveFrom when the socket is
+                // not bound. The discovery runs in a receive loop, so the exception was
+                // raised again and again and the broadcast never worked on Android.
+                // The port 0 lets the system pick the ephemeral port, which is the
+                // behaviour of the implicit bind of .NET Framework: the readers answer
+                // on the port the broadcast was sent from.
+                m_broadcast.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, 1);
+                m_broadcast.Bind(new IPEndPoint(IPAddress.Any, 0));
                 //Start Listening here
                 Operation = RecvOperation.IDLE;
 
@@ -1008,29 +1020,46 @@ namespace CSLegacy.Net
                 {
                     foreach (System.Net.NetworkInformation.NetworkInterface f in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
                     {
-                        if (f.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Ethernet || f.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211)
+                        // The type of the Wi-Fi interface of Android is not always
+                        // reported, so an unknown type is used as well. The loopback
+                        // and the tunnel interfaces are of no use for the discovery.
+                        if (f.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Ethernet
+                            && f.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211
+                            && f.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Unknown)
                         {
-                            if (f.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up)
+                            continue;
+                        }
+
+                        // Android does not always report the state of the interface,
+                        // so only the interfaces that are really down are skipped.
+                        if (f.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Down
+                            || f.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.NotPresent
+                            || f.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.LowerLayerDown)
+                        {
+                            continue;
+                        }
+
+                        System.Net.NetworkInformation.IPInterfaceProperties ipInterface = f.GetIPProperties();
+
+                        foreach (System.Net.NetworkInformation.UnicastIPAddressInformation unicastAddress in ipInterface.UnicastAddresses)
+                        {
+                            if (unicastAddress.Address.AddressFamily != AddressFamily.InterNetwork)
                                 continue;
 
-                            System.Net.NetworkInformation.IPInterfaceProperties ipInterface = f.GetIPProperties();
+                            endPoint = new IPEndPoint(GetBroadcastAddress(unicastAddress), 3040);
 
-                            foreach (System.Net.NetworkInformation.UnicastIPAddressInformation unicastAddress in ipInterface.UnicastAddresses)
+                            // Every interface is handled on its own: an interface that
+                            // refuses the broadcast (the cellular interface of Android
+                            // for example) must not stop the broadcast of the other
+                            // interfaces.
+                            try
                             {
-                                if (unicastAddress.Address.AddressFamily == AddressFamily.InterNetwork)
-                                {
-                                    byte[] complementedMaskBytes = new byte[4];
-                                    byte[] broadcastIPBytes = new byte[4];
-
-                                    for (int i = 0; i < 4; i++)
-                                    {
-                                        complementedMaskBytes[i] = (byte)~(unicastAddress.IPv4Mask.GetAddressBytes()[i]);
-                                        broadcastIPBytes[i] = (byte)((unicastAddress.Address.GetAddressBytes()[i]) | complementedMaskBytes[i]);
-                                    }
-
-                                    endPoint = new IPEndPoint(new IPAddress(broadcastIPBytes), 3040);
-                                    m_broadcast.SendTo(buff, endPoint);
-                                }
+                                m_broadcast.SendTo(buff, endPoint);
+                                Debug.WriteLine(string.Format("NetFinder: discovery broadcast sent to {0}", endPoint));
+                            }
+                            catch (System.Exception e)
+                            {
+                                Debug.WriteLine(string.Format("NetFinder: the discovery broadcast to {0} failed: {1}", endPoint, e.Message));
                             }
                         }
                     }
@@ -1041,6 +1070,45 @@ namespace CSLegacy.Net
             {
                 Debug.WriteLine(e.Message);
             }
+        }
+
+        /// <summary>
+        /// Returns the broadcast address of the subnet of an IPv4 address of an interface.
+        /// </summary>
+        /// <param name="unicastAddress">The address of the interface.</param>
+        /// <returns>
+        /// The broadcast address of the subnet of the address, or the limited broadcast
+        /// address when the platform does not report the netmask of the interface.
+        /// </returns>
+        private static IPAddress GetBroadcastAddress(System.Net.NetworkInformation.UnicastIPAddressInformation unicastAddress)
+        {
+            byte[] maskBytes = unicastAddress.IPv4Mask != null ? unicastAddress.IPv4Mask.GetAddressBytes() : null;
+
+            if (maskBytes != null && maskBytes.Length == 4)
+            {
+                bool isUsable = false;
+
+                for (int i = 0; i < 4; i++)
+                {
+                    if (maskBytes[i] != 0)
+                        isUsable = true;
+                }
+
+                if (isUsable)
+                {
+                    byte[] broadcastIPBytes = new byte[4];
+
+                    for (int i = 0; i < 4; i++)
+                        broadcastIPBytes[i] = (byte)(unicastAddress.Address.GetAddressBytes()[i] | (byte)~maskBytes[i]);
+
+                    return new IPAddress(broadcastIPBytes);
+                }
+            }
+
+            // The platform does not report the netmask (Android reports 0.0.0.0 when
+            // the prefix length of the interface is unknown), so the limited
+            // broadcast address is used.
+            return IPAddress.Broadcast;
         }
         
         private void SendBroadcast()
@@ -1948,7 +2016,7 @@ namespace CSLegacy.Net
         public ApiMode GetApiMode (string IP)
         {
             byte[] CMDBuf = new byte[10];
-            UdpClient UdpCMD = new UdpClient();
+            UdpClient UdpCMD = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
             IPEndPoint RemoteIpEndPoint = new IPEndPoint(IPAddress.Parse("255.255.255.255"), 3041);
 #if WIN32
             IPAddress hostIP = Dns.GetHostAddresses(IP)[0];
@@ -1983,7 +2051,7 @@ namespace CSLegacy.Net
         public bool SetApiMode (string IP, ApiMode Mode)
         {
             byte[] CMDBuf = new byte[10];
-            UdpClient UdpCMD = new UdpClient();
+            UdpClient UdpCMD = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
             IPEndPoint RemoteIpEndPoint = new IPEndPoint(IPAddress.Parse("255.255.255.255"), 3041);
 /*
 #if WIN32
@@ -2019,7 +2087,7 @@ namespace CSLegacy.Net
         {
             byte[] CMDBuf = new byte[10];
             IPEndPoint RemoteIpEndPoint = new IPEndPoint(IPAddress.Parse("255.255.255.255"), 3041);
-            UdpClient UdpCMD = new UdpClient();
+            UdpClient UdpCMD = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
             DateTime timeout;
 
             IPAddress hostIP = System.Net.IPAddress.Parse(IP);
@@ -2085,7 +2153,7 @@ namespace CSLegacy.Net
         {
             byte[] CMDBuf = new byte[10];
             IPEndPoint RemoteIpEndPoint = new IPEndPoint(IPAddress.Parse(IP), 3041);
-            UdpClient UdpCMD = new UdpClient();
+            UdpClient UdpCMD = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
             DateTime timeout;
 
             Byte[] APIModeMessage = new byte[10];
@@ -2126,7 +2194,7 @@ namespace CSLegacy.Net
         {
             byte[] CMDBuf = new byte[10];
             IPEndPoint RemoteIpEndPoint = new IPEndPoint(IPAddress.Parse(IP), 3041);
-            UdpClient UdpCMD = new UdpClient();
+            UdpClient UdpCMD = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
             DateTime timeout;
 
             Byte[] APIModeMessage = new byte[10];
@@ -2170,7 +2238,7 @@ namespace CSLegacy.Net
         public bool SetApiMode(string IP, ApiMode Mode)
         {
             byte[] CMDBuf = new byte[10];
-            UdpClient UdpCMD = new UdpClient();
+            UdpClient UdpCMD = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
             IPEndPoint RemoteIpEndPoint = new IPEndPoint(IPAddress.Parse(IP), 3041);
             IPAddress hostIP = System.Net.IPAddress.Parse(IP);
             DateTime timeout;
@@ -2212,7 +2280,7 @@ namespace CSLegacy.Net
         public int GetTagIndicationMode(string IP)
         {
             byte[] CMDBuf = new byte[10];
-            UdpClient UdpCMD = new UdpClient();
+            UdpClient UdpCMD = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
             IPEndPoint RemoteIpEndPoint = new IPEndPoint(IPAddress.Parse(IP), 3041);
 /*
  * #if WIN32
@@ -2245,7 +2313,7 @@ namespace CSLegacy.Net
         public bool SetTagIndicationMode(string IP, byte Mode)
         {
             byte[] CMDBuf = new byte[10];
-            UdpClient UdpCMD = new UdpClient();
+            UdpClient UdpCMD = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
             IPEndPoint RemoteIpEndPoint = new IPEndPoint(IPAddress.Parse(IP), 3041);
 /*#if WIN32
             IPAddress hostIP = Dns.GetHostAddresses(IP)[0];
@@ -2281,7 +2349,7 @@ namespace CSLegacy.Net
         public Result GetPoeInfo(string IP, out byte Type, out UInt16 RequestedPower, out UInt16 AllocatedPower)
         {
             byte[] CMDBuf = new byte[10];
-            UdpClient UdpCMD = new UdpClient();
+            UdpClient UdpCMD = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
             IPEndPoint RemoteIpEndPoint = new IPEndPoint(IPAddress.Parse(IP), 3041);
             //IPAddress hostIP = Dns.GetHostAddresses(IP)[0];
             IPAddress hostIP = System.Net.IPAddress.Parse(IP);
@@ -2310,7 +2378,7 @@ namespace CSLegacy.Net
         public Result SetPoePower(string IP, UInt16 power)
         {
             byte[] CMDBuf = new byte[10];
-            UdpClient UdpCMD = new UdpClient();
+            UdpClient UdpCMD = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
             IPEndPoint RemoteIpEndPoint = new IPEndPoint(IPAddress.Parse(IP), 3041);
             //IPAddress hostIP = Dns.GetHostAddresses(IP)[0];
             IPAddress hostIP = System.Net.IPAddress.Parse(IP);

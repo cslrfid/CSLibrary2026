@@ -22,9 +22,15 @@ SOFTWARE.
 
 using System.Runtime.CompilerServices;
 
-// Android permissions required for CSLibrary2026 NetFinder (UDP broadcast on port 3000).
+// Android permissions required for CSLibrary2026 NetFinder (the UDP discovery
+// broadcasts on port 3040 and 3050).
 // These attributes are read by the Android manifest merger when this library is
 // used as a dependency in an Android application.
+//
+// CHANGE_WIFI_MULTICAST_STATE is needed for the WifiManager.MulticastLock that the
+// library takes while the discovery runs: without the lock Android does not
+// deliver the broadcast frames of a reader to the application (see
+// Source/HAL/TCPIP/ClassAndroidMulticastLock.cs).
 //
 // NOTE: These compile only when targeting Android (net10.0-android, etc.).
 // The consuming app's AndroidManifest.xml should also include these permissions

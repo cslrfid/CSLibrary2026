@@ -60,6 +60,7 @@ namespace CSLibrary.NetFinder.CS463
     {
         private readonly CSLegacy.Net.NetFinder _impl = new CSLegacy.Net.NetFinder();
         private bool _disposed = false;
+        private bool _multicastLockHeld = false;
 
         /// <summary>
         /// The devices that have been discovered by the last search.
@@ -86,6 +87,8 @@ namespace CSLibrary.NetFinder.CS463
         /// </summary>
         public void SearchDevice()
         {
+            AcquireMulticastLock();
+
             _impl.SearchDevice();
         }
 
@@ -95,6 +98,8 @@ namespace CSLibrary.NetFinder.CS463
         /// <param name="ipAddress">The address the discovery broadcast is sent to.</param>
         public void SearchDevice(IPAddress ipAddress)
         {
+            AcquireMulticastLock();
+
             _impl.SearchDevice(ipAddress);
         }
 
@@ -104,6 +109,8 @@ namespace CSLibrary.NetFinder.CS463
         public void Stop()
         {
             _impl.Stop();
+
+            ReleaseMulticastLock();
         }
 
         /// <summary>
@@ -125,7 +132,34 @@ namespace CSLibrary.NetFinder.CS463
                 _impl.OnSearchCompleted -= OnImplSearchCompleted;
                 _impl.Dispose();
                 _disposed = true;
+
+                ReleaseMulticastLock();
             }
+        }
+
+        /// <summary>
+        /// Android drops the broadcast frames of the reader while the Wi-Fi radio is in
+        /// its power saving mode, so the lock is held for the time of the search.
+        /// </summary>
+        private void AcquireMulticastLock()
+        {
+            if (_multicastLockHeld)
+                return;
+
+            AndroidMulticastLock.Acquire();
+            _multicastLockHeld = true;
+        }
+
+        /// <summary>
+        /// Releases the Wi-Fi multicast lock of Android.
+        /// </summary>
+        private void ReleaseMulticastLock()
+        {
+            if (!_multicastLockHeld)
+                return;
+
+            AndroidMulticastLock.Release();
+            _multicastLockHeld = false;
         }
 
         private void OnImplSearchCompleted(object sender, CSLegacy.Net.DeviceFinderArgs e)

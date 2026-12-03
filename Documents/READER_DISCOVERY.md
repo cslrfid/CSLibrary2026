@@ -296,16 +296,46 @@ The connect overloads that took the reader model are removed as well:
 ## Platform prerequisites
 
 - **Android** - the UDP broadcast of the TCP/IP discovery is subject to the Wi-Fi power
-  saving, a `WifiManager.MulticastLock` is required for the answers to arrive. The
-  library does not take one yet.
+  saving: Android does not deliver the broadcast frames of a reader to an application
+  while the Wi-Fi radio is in its power saving mode. The library therefore takes a
+  `WifiManager.MulticastLock` for the time of the search
+  (`Source/HAL/TCPIP/ClassAndroidMulticastLock.cs`). The lock needs the
+  `CHANGE_WIFI_MULTICAST_STATE` permission, which the library declares in
+  `Source/Properties/AndroidPermissions.cs`; the application should declare the
+  permissions of the discovery (`INTERNET`, `ACCESS_WIFI_STATE`,
+  `ACCESS_NETWORK_STATE` and `CHANGE_WIFI_MULTICAST_STATE`) in its own
+  `AndroidManifest.xml` as well, so that they are present no matter how the library
+  is built.
 - **iOS** - the local network access needs `NSLocalNetworkUsageDescription` in
   `Info.plist` (iOS 14+) and the UDP broadcast needs the multicast entitlement.
 - **UWP** - both interfaces work as-is.
 
+### The bound discovery sockets
+
+Both finders send their discovery broadcast and receive the answers of the readers
+with the same UDP socket, and that socket is bound explicitly to an ephemeral port
+(`Source/HAL/TCPIP/Class_CSLibrary.CS203XL.NetFinder.cs` and
+`Source/Legacy/CSLibrary.Net/CSLibrary.Net.Finder.cs`).
+
+The explicit bind is not a detail: .NET Framework bound the socket implicitly with
+the first send, but .NET Core and later (.NET 5+, so also .NET for Android and iOS)
+throw `InvalidOperationException` ("You must call the Bind method before performing
+this operation.") in `Socket.ReceiveFrom` when the socket is not bound. The
+discovery runs in a receive loop, so on Android - where the broadcast of the
+subnet is not always sent before the first receive - the exception was raised
+again and again and flooded the output of the debugger.
+
+The readers answer on the port the broadcast was sent from, so the ephemeral port
+of the bind keeps the behaviour of .NET Framework.
+
+The broadcast address of the subnet is calculated from the netmask of the
+interface. Android reports `0.0.0.0` when it does not know the prefix length of
+the interface, and the library falls back to the limited broadcast address
+(`255.255.255.255`) in that case.
+
 ## Next steps
 
 - The Serial and USB transports.
-- The Android multicast lock.
 - The remaining applications are migrated to the unified search and the protocol based
   connect one by one. The CS203XL application is done: its search page finds the
   readers of every model over every interface and its connect follows the protocol of
