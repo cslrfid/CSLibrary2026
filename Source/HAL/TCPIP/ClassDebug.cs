@@ -29,6 +29,12 @@ namespace CSLibrary
     /// <summary>
     /// Debug output helper for the TCP/IP transport.
     /// </summary>
+    /// <remarks>
+    /// The line is written to the debug output of the debugger and to the console,
+    /// like <see cref="Debug"/> does for the Bluetooth LE transport. The console does
+    /// not exist on every platform (a UWP application has none), so the debugger is
+    /// the only way to see the trace of the library there.
+    /// </remarks>
     public static class CSLDebug
     {
         /// <summary>
@@ -39,12 +45,14 @@ namespace CSLibrary
         /// <param name="len">The number of bytes to write, or -1 to write the whole buffer.</param>
         public static void WriteBytes(string header, byte[] data, int len = -1)
         {
+#if DEBUG
             if (len == -1)
                 len = data.Length;
             string str = "";
             for (int cnt = 0; cnt < len; cnt++)
                 str += data[cnt].ToString("X2") + " ";
             WriteLine("CSLibrary : " + header + " {0}:{1}", len, str);
+#endif
         }
 
         /// <summary>
@@ -54,7 +62,12 @@ namespace CSLibrary
         /// <param name="args">The values to format.</param>
         public static void WriteLine(string format, params object[] args)
         {
-            System.Diagnostics.Debug.WriteLine(string.Format(format, args));
+#if DEBUG
+            string line = string.Format(format, args);
+
+            System.Console.WriteLine(line);
+            System.Diagnostics.Debug.WriteLine(line);
+#endif
         }
 
         /// <summary>
@@ -64,7 +77,12 @@ namespace CSLibrary
         /// <param name="args">The values to format.</param>
         public static void Write(string format, params object[] args)
         {
-            System.Diagnostics.Debug.Write(string.Format(format, args));
+#if DEBUG
+            string line = string.Format(format, args);
+
+            System.Console.Write(line);
+            System.Diagnostics.Debug.Write(line);
+#endif
         }
     }
 }

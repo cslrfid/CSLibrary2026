@@ -41,7 +41,7 @@ namespace CSLibrary
     public partial class HighLevelInterface
     {
         private CSLibrary.Tools.CSLTCPSTREAM _tcpipClient;
-        internal TCPTransport _tcpTransport = new TCPTransport();
+        internal TCPTransport _tcpTransport = null;
 
         int TCP_Init()
         {
@@ -123,12 +123,21 @@ namespace CSLibrary
             await _tcpipClient.ConnectAsync(ipAddress, port);
 
             if (!_tcpipClient.IsConnected)
+            {
+                CSLDebug.WriteLine($"ConnectCslAsync: the reader {ipAddress}:{port} did not accept the connection");
                 return false;
+            }
+
+            CSLDebug.WriteLine($"ConnectCslAsync: connected to {ipAddress}:{port}");
 
             // Wire _tcpipClient → HighLevelInterface packet processor
             _tcpipClient.DataReceived -= OnTcpDataReceived;
             _tcpipClient.DataReceived += OnTcpDataReceived;
 
+            // The transport has to wrap the stream that is connected: every packet of
+            // the protocol is sent through the transport, so a transport with a stream
+            // of its own would drop every packet without a trace.
+            _tcpTransport = new TCPTransport(_tcpipClient);
             _transport = _tcpTransport;
             _readerState = READERSTATE.IDLE;
             BTTimer = new Timer(TimerFunc, this, 0, 1000);

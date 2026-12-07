@@ -5,8 +5,11 @@ interface (TCP/IP, Bluetooth Low Energy, and later USB and Serial) and reports t
 one uniform shape, so that an app can list readers of several kinds at once and connect
 to the one the user picked.
 
-**Status:** the search is implemented. The connect phase (the `ConnectAsync` overloads
-that take the protocol instead of the reader model) is the next step.
+**Status:** the search and the protocol based connect (the `ConnectAsync` overloads
+that take the protocol instead of the reader model) are implemented. The TCP/IP branch
+was verified against a CS203XL (`192.168.25.187:1525`): the connect reports
+`CONNECT_SUCESS`, reads the reader model from the OEM information and answers the
+firmware query.
 
 Related documents:
 
