@@ -59,8 +59,8 @@ namespace CSLibrary
 #if DEBUG
             string line = string.Format(format, args);
 
-            Console.WriteLine(line);
-            System.Diagnostics.Debug.WriteLine(line);
+            Console.WriteLine(DateTime.Now + line);
+            System.Diagnostics.Debug.WriteLine(DateTime.Now + line);
             //Plugin.BLE.Abstractions.Trace.Message(string.Format(format, args));
 #endif
         }
@@ -75,8 +75,8 @@ namespace CSLibrary
 #if DEBUG
             string line = string.Format(format, args);
 
-            Console.Write(line);
-            System.Diagnostics.Debug.Write(line);
+            Console.Write(DateTime.Now + line);
+            System.Diagnostics.Debug.Write(DateTime.Now + line);
             //Plugin.BLE.Abstractions.Trace.Message(string.Format(format, args));
 #endif
         }

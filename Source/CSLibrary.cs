@@ -448,7 +448,9 @@ namespace CSLibrary
                         }
                     }
 
-                    _currentCommandResponse |= RecvRFIDPacket(data);
+                    var rfidResp = RecvRFIDPacket(data);
+                    _currentCommandResponse |= rfidResp;
+                    CSLibrary.Debug.WriteLine("ProcessAPIPacket : RFID resp={0} current={1} need={2}", rfidResp, _currentCommandResponse, _NeedCommandResponseType);
                     break;
 
                 case 0x6a:
@@ -506,9 +508,8 @@ namespace CSLibrary
 
 		internal CSLibrary.HighLevelInterface.BTWAITCOMMANDRESPONSETYPE RecvRFIDPacket(byte[] recvData)
         {
-            CSLibrary.Debug.WriteLine("Routine : RecvRFIDPacket");
-
             UInt16 eventCode = (UInt16)((UInt16)recvData[8] << 8 | (UInt16)recvData[9]);
+            CSLibrary.Debug.WriteLine("Routine : RecvRFIDPacket event=0x{0:X4} len={1} devType={2}", eventCode, recvData.Length, _deviceType);
 
             switch (eventCode)
             {
@@ -534,10 +535,15 @@ namespace CSLibrary
 
                 case 0x8100:
                     //return _handlerRFIDReader.DeviceRecvData (recvData, _currentCommandResponse);
-                    return rfid.DeviceRecvData(recvData, _currentCommandResponse);
+                    {
+                        var r = rfid.DeviceRecvData(recvData, _currentCommandResponse);
+                        CSLibrary.Debug.WriteLine("Routine : RecvRFIDPacket DeviceRecvData => {0}", r);
+                        return r;
+                    }
 
                 default:
                     // packet data error
+                    CSLibrary.Debug.WriteLine("Routine : RecvRFIDPacket unknown event 0x{0:X4}", eventCode);
                     return BTWAITCOMMANDRESPONSETYPE.NOWAIT;
             }
 

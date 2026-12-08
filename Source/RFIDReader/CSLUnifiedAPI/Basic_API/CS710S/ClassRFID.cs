@@ -173,6 +173,7 @@ namespace CSLibrary
                                 case 0x3008:
                                     csl_operation_complete_packet_proc(recvData, index);
                                     result = HighLevelInterface.BTWAITCOMMANDRESPONSETYPE.CSL_OPERATION_COMPLETE;
+                                    CSLibrary.Debug.WriteLine("CS710S : 0x3008 operation complete => return {0}", result);
                                     break;
 
                                 case 0x3009:

@@ -79,9 +79,15 @@ namespace CSLibrary
                     return false;
 
                 UInt16 recvCRC = (UInt16)(data[6] << 8 | data[7]);
-                if (recvCRC != Tools.Crc.ComputeChecksum(data))
+                UInt16 calcCRC = Tools.Crc.ComputeChecksum(data);
+                if (recvCRC != calcCRC)
+                {
+                    CSLibrary.Debug.WriteLine("CheckSingalPacket : CRC mismatch recv={0:X4} calc={1:X4} len={2}", recvCRC, calcCRC, data.Length);
+                    CSLibrary.Debug.WriteBytes("CheckSingalPacket CRC mismatch data", data);
                     return false;
+                }
 
+                CSLibrary.Debug.WriteLine("CheckSingalPacket : dispatch len={0} src={1:X2} seq={2:X2} event={3:X2}{4:X2}", data.Length, data[3], data[4], data.Length > 9 ? data[8] : 0, data.Length > 9 ? data[9] : 0);
                 ProcessAPIPacket(data);
             }
             catch(Exception ex)
