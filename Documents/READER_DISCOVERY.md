@@ -376,4 +376,8 @@ the interface, and the library falls back to the limited broadcast address
 - The remaining applications are migrated to the unified search and the protocol based
   connect one by one. The CS203XL application is done: its search page finds the
   readers of every model over every interface and its connect follows the protocol of
-  the reader that the user picked.
+  the reader that the user picked. The CS710S application is done as well: it searches
+  the Bluetooth LE interface with `RFIDReaderFinder.SearchDevice(READERINTERFACE.BLUETOOTH)`
+  and connects with the protocol that the search reported
+  (`ConnectAsync(adapter, device, reader.Protocol)`), so it does not parse the
+  advertisement of a reader itself any more.

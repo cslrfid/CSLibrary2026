@@ -191,6 +191,12 @@ namespace CSLibrary
             if (OnVoltageEvent == null)
                 return;
 
+            var model = _deviceHandler.rfid.GetModel();
+
+            if (model != RFIDDEVICE.MODEL.CS108 &&
+                model != RFIDDEVICE.MODEL.CS710S)
+                return;
+
             OnVoltageEvent(_deviceHandler, new Notification.VoltageEventArgs(voltagemV));
         }
 
