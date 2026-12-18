@@ -95,12 +95,25 @@ used (every target framework the current SDK supports, minus `net48` in the pack
 ## Version numbering
 
 Published versions so far: `0.0.1`, `1.0.0-beta.1` … `1.0.0-beta.13`,
-`2.0.0-beta.1`, `2.0.0-beta.2`. The version is **not** taken from a Git tag
+`2.0.0-beta.1` … `2.0.0-beta.5`. The version is **not** taken from a Git tag
 automatically in the local scripts - pass it explicitly with `-Version`, or let
-the GitHub workflow derive it from the release tag (`v2.0.0-beta.3` → `2.0.0-beta.3`).
+the GitHub workflow derive it from the release tag (`v2.0.0-beta.5` → `2.0.0-beta.5`).
 
 The version in `CSLibrary2026.csproj` is only the fallback for a pack without an
 explicit `-p:Version`.
+
+## API key policy (nuget.org, since August 17 2026)
+
+- A NuGet.org API key may be valid for **at most 30 days**. Keys that were created
+  with a longer duration were expired on **November 1, 2026**.
+- The gallery warns about the expiry at push time:
+  `warn : Your API key expires in 8 days.`
+- For GitHub Actions, **Trusted Publishing** is the recommended replacement - it
+  needs no API key at all. It is configured on the nuget.org account page
+  ("Trusted Publishing", currently for GitHub Actions) and lists the repository,
+  the workflow file and the environment.
+- The key is per **account**, not per package: the account owner (`MephistSiu`)
+  can push to `CSLibrary2026` without any further authorisation.
 
 ## Notes
 

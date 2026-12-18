@@ -51,10 +51,10 @@
     <AssemblyName>CSLibrary2026</AssemblyName>
     <!--
       Fallback package version. The published versions are 0.0.1, 1.0.0-beta.1 ...
-      1.0.0-beta.13, 2.0.0-beta.1 and 2.0.0-beta.2. A release passes its version
+      1.0.0-beta.13, 2.0.0-beta.1 ... 2.0.0-beta.3. A release passes its version
       explicitly (-p:Version=... / PACK_TARGET_FRAMEWORKS), see nuget/README.md.
     -->
-    <Version>2.0.0-beta.3</Version>
+    <Version>2.0.0-beta.5</Version>
 
     <!--
       Target framework selection for packaging.
