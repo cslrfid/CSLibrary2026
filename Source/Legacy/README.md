@@ -67,6 +67,9 @@ A nested `CSLibrary.Legacy` would therefore silently bind to the unified types.
 * `S_MASK` is a class instead of a struct (it is only used as a member of classes).
 * The `#if DEBUG` blocks of the original library were renamed to `#if LEGACY_DEBUG` (a symbol that is never defined). They need the logging library of the original project (`CSLibrary.Diagnostics.Config`: `Logger`, `LogManager`, `XmlLoggingConfiguration`) and the `CSLibrary.Tools.Counter` helper, none of which are part of the portable subset, so the engine always takes its release path - the same path that was verified against the real CS463 hardware. The blocks are kept so the original code stays recognisable.
 
+* `SetSelectCriteria()` returns `Result.OK` when the criteria have been written to the MAC instead of the previous result of the engine. The stale value made the pre-filter report the result of an earlier operation (or none at all).
+* `StartOperation()` clears the thread error message at the start. The message was only ever set, never cleared, so one operation whose thread did not report the busy state in time turned **every** following operation into `Result.THREAD_ERROR`.
+
 Everything else - in particular the whole TCP/IP transport, the register access and the
 host command layer - is the original code.
 
@@ -79,3 +82,19 @@ host command layer - is the original code.
 * `ClassRFID.Legacy.Convert.cs` - the conversions between the two type sets.
 
 The unified API stays the only public surface; the engine is an implementation detail.
+
+### The inventory of the legacy branch
+
+The unified inventory is mapped to the legacy `Operation.TAG_RANGING`
+(`TagRangingThreadProc()`), not to the legacy `Operation.TAG_INVENTORY`
+(`TagInventoryThreadProc()`). The two differ in the parameter structure they read:
+the inventory operation reads `CSLibraryOperationParms.TagInventory`, a member the
+unified API does not have, so every inventory setting of the application - the select
+flags of the pre-filter, the banks to read, the focus and fast id modes - would have
+been ignored. The ranging operation reads `CSLibraryOperationParms.TagRanging`, which
+is the member the unified API fills, and it is the counterpart of the ranging of the
+CS108 branch.
+
+The pre-filter itself is executed synchronously: the legacy engine runs it on a worker
+thread and then waits for the reader to report the busy state, but the pre-filter never
+reports it, so the call stalled for five seconds and reported a thread error.

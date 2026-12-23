@@ -145,7 +145,16 @@ namespace CSLibrary
                 case Operation.TAG_WRITE_EPC: return CSLegacy.Constants.Operation.TAG_WRITE_EPC;
                 case Operation.TAG_WRITE_USER: return CSLegacy.Constants.Operation.TAG_WRITE_USER;
                 case Operation.TAG_BLOCK_WRITE: return CSLegacy.Constants.Operation.TAG_BLOCK_WRITE;
-                case Operation.TAG_RANGING: return CSLegacy.Constants.Operation.TAG_INVENTORY;
+                // The legacy inventory (Operation.TAG_INVENTORY) reads its parameters
+                // from CSLibraryOperationParms.TagInventory, a member the unified API
+                // does not have, so every inventory setting of the application (the
+                // select flags of the pre-filter, the banks to read, ...) would be
+                // ignored. The legacy ranging operation (Operation.TAG_RANGING) reads
+                // them from CSLibraryOperationParms.TagRanging instead, which is the
+                // member the unified API fills - it is the counterpart of the ranging
+                // of the CS108 branch.
+                case Operation.TAG_RANGING: return CSLegacy.Constants.Operation.TAG_RANGING;
+                case Operation.TAG_EXERANGING: return CSLegacy.Constants.Operation.TAG_RANGING;
                 case Operation.TAG_SEARCHING: return CSLegacy.Constants.Operation.TAG_SEARCHING;
                 case Operation.TAG_SELECTED: return CSLegacy.Constants.Operation.TAG_SELECTED;
                 case Operation.TAG_PREFILTER: return CSLegacy.Constants.Operation.TAG_PREFILTER;

@@ -18,6 +18,12 @@ namespace CSLibrary.Constants
         /// <summary>
         /// Use Select Criteria
         /// </summary>
+        /// <remarks>
+        /// The select criteria of the pre-filter (<see cref="Operation.TAG_PREFILTER"/>)
+        /// are applied to the tags of the inventory only when this flag is set in
+        /// <c>Options.TagRanging.flags</c>; the reader then reports the selected tags
+        /// only.
+        /// </remarks>
         SELECT = 0x00000001,
         /// <summary>
         /// Use Post-Match Criteria

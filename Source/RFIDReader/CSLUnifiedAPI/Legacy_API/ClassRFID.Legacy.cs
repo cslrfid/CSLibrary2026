@@ -231,12 +231,20 @@ namespace CSLibrary
             CSLegacy.Constants.Operation legacyOperation = LegacyConvert.ToLegacyOperation(operation);
 
             if (legacyOperation == CSLegacy.Constants.Operation.UNKNOWN)
-                return Result.FAILURE;
+                return Result.NOT_SUPPORTED;
 
             // push the unified operation parameters into the legacy engine
             _legacyHandler.Options = LegacyConvert.ToLegacyOperationParms(m_rdr_opt_parms);
 
-            Result result = LegacyConvert.ToResult(_legacyHandler.StartOperation(legacyOperation, false));
+            // The legacy engine runs the pre-filter on a worker thread and waits for the
+            // reader to report the busy state afterwards; the pre-filter never reports
+            // it, so the call would stall for five seconds and report a thread error.
+            // The pre-filter is a short register setup without any callback, so it is
+            // executed synchronously - that also removes the race between the
+            // pre-filter and the inventory that follows it.
+            bool wait = operation == Operation.TAG_PREFILTER;
+
+            Result result = LegacyConvert.ToResult(_legacyHandler.StartOperation(legacyOperation, wait));
 
             SyncLegacyMacError();
 

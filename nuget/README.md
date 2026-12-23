@@ -95,9 +95,9 @@ used (every target framework the current SDK supports, minus `net48` in the pack
 ## Version numbering
 
 Published versions so far: `0.0.1`, `1.0.0-beta.1` … `1.0.0-beta.13`,
-`2.0.0-beta.1` … `2.0.0-beta.5`. The version is **not** taken from a Git tag
+`2.0.0-beta.1` … `2.0.0-beta.6`. The version is **not** taken from a Git tag
 automatically in the local scripts - pass it explicitly with `-Version`, or let
-the GitHub workflow derive it from the release tag (`v2.0.0-beta.5` → `2.0.0-beta.5`).
+the GitHub workflow derive it from the release tag (`v2.0.0-beta.6` → `2.0.0-beta.6`).
 
 The version in `CSLibrary2026.csproj` is only the fallback for a pack without an
 explicit `-p:Version`.

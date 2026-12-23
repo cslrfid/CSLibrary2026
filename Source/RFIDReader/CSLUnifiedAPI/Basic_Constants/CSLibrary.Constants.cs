@@ -1236,6 +1236,12 @@ ISO/IEC 24730 (WhereNet)	48	0000 0000	0000 0000	xxxx xxxx xxxx xxxx xxxx xxxx xx
         /// <summary>
         /// Applies the pre-filter selection criteria before the tag operation is executed.
         /// </summary>
+        /// <remarks>
+        /// The criteria are programmed into the radio module; they are applied to the
+        /// tags of the following inventory when <c>Options.TagRanging.flags</c> carries
+        /// <see cref="SelectFlags.SELECT"/>. The reader then reports the selected tags
+        /// only.
+        /// </remarks>
         TAG_PREFILTER,
 
         /// <summary>
