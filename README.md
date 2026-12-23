@@ -205,6 +205,7 @@ reader.rfid.StopOperation();                             // Stop continuous oper
 ```csharp
 reader.rfid.SetPowerLevel(uint pwrlevel);           // Set power (0–3000)
 reader.rfid.GetActiveMaxPowerLevel();               // Get max power
+reader.rfid.SetReversePowerThreshold(uint value);   // Reverse power threshold (Rx000 readers only)
 reader.rfid.SetCurrentLinkProfile(uint profile);    // Set link profile
 reader.rfid.SetCountry(string countryName);         // Set country frequency
 reader.rfid.SetCountry(string countryName, int ch);// Set country + fixed channel

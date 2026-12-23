@@ -237,6 +237,7 @@
             "SelectedPowerLevel",
             "SetPowerSequencing",
             "SetPowerBoost",
+            "SetReversePowerThreshold",
             "SetCurrentLinkProfile",
             "GetCurrentLinkProfile",
             "GetActiveLinkProfile",

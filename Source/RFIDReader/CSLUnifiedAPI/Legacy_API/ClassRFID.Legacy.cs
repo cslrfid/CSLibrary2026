@@ -750,6 +750,22 @@ namespace CSLibrary
                 _legacyHandler.SetLNA(rflnaHighCompNorm, rflnaGainNorm, iflnaGainNorm, ifagcGainNorm));
         }
 
+        /// <summary>
+        /// Sets the reverse power threshold of the radio of a legacy branch reader.
+        /// </summary>
+        /// <param name="value">The new value of the reverse power threshold register, from 0 to 65535.</param>
+        /// <returns>The result of the operation.</returns>
+        internal Result SetReversePowerThreshold_Legacy(uint value)
+        {
+            if (_legacyHandler == null)
+                return Result.FAILURE;
+
+            if (value > UInt16.MaxValue)
+                return Result.INVALID_PARAMETER;
+
+            return LegacyConvert.ToResult(_legacyHandler.SetReversePowerThreshold((UInt16)value));
+        }
+
         #endregion
 
         #region Link profile / country

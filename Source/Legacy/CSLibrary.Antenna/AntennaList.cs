@@ -89,57 +89,65 @@ namespace CSLegacy
         /// </summary>
         public static readonly AntennaList DEFAULT_ANTENNA_LIST;
 
+        /*
         static AntennaList()
         {
-            Machine DeviceType = Machine.CS468;
+            DEFAULT_ANTENNA_LIST = CreateDefaultAntennaList(Machine.CS468);
+        }
+        */
 
-            DEFAULT_ANTENNA_LIST = new AntennaList();
+        /// <summary>
+        /// Create the default antenna list for the specified reader model.
+        /// </summary>
+        public static AntennaList CreateDefaultAntennaList(Machine deviceType)
+        {
+            AntennaList list = new AntennaList();
 
-            switch (DeviceType)
+            switch (deviceType)
             {
                 case Machine.CS101:
                 case Machine.CS203:
                 case Machine.CS208:
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(0, AntennaPortState.ENABLED, 300, 2000, 0, 0, 0, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(0, AntennaPortState.ENABLED, 300, 2000, 0, 0, 0, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
                     break;
 
                 case Machine.CS469:
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(0, AntennaPortState.ENABLED, 300, 2000, 0, 0, 0, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(1, AntennaPortState.DISABLED, 300, 2000, 0, 4, 4, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(2, AntennaPortState.DISABLED, 300, 2000, 0, 8, 8, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(3, AntennaPortState.DISABLED, 300, 2000, 0, 12, 12, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(0, AntennaPortState.ENABLED, 300, 2000, 0, 0, 0, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(1, AntennaPortState.DISABLED, 300, 2000, 0, 4, 4, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(2, AntennaPortState.DISABLED, 300, 2000, 0, 8, 8, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(3, AntennaPortState.DISABLED, 300, 2000, 0, 12, 12, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
                     break;
 
                 case Machine.CS203X:
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(0, AntennaPortState.DISABLED, 300, 2000, 0, 0, 0, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(1, AntennaPortState.DISABLED, 300, 2000, 0, 4, 4, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(2, AntennaPortState.DISABLED, 300, 2000, 0, 8, 8, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(3, AntennaPortState.ENABLED, 300, 2000, 0, 12, 12, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(0, AntennaPortState.DISABLED, 300, 2000, 0, 0, 0, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(1, AntennaPortState.DISABLED, 300, 2000, 0, 4, 4, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(2, AntennaPortState.DISABLED, 300, 2000, 0, 8, 8, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(3, AntennaPortState.ENABLED, 300, 2000, 0, 12, 12, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
                     break;
 
                 case Machine.CS468:
                 case Machine.CS468INT:
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(0, AntennaPortState.ENABLED, 300, 2000, 0, 0, 0, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(1, AntennaPortState.DISABLED, 300, 2000, 0, 4, 4, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(2, AntennaPortState.DISABLED, 300, 2000, 0, 8, 8, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(3, AntennaPortState.DISABLED, 300, 2000, 0, 12, 12, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(4, AntennaPortState.DISABLED, 300, 2000, 0, 1, 1, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(5, AntennaPortState.DISABLED, 300, 2000, 0, 5, 5, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(6, AntennaPortState.DISABLED, 300, 2000, 0, 9, 9, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(7, AntennaPortState.DISABLED, 300, 2000, 0, 13, 13, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(8, AntennaPortState.DISABLED, 300, 2000, 0, 2, 2, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(9, AntennaPortState.DISABLED, 300, 2000, 0, 6, 6, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(10, AntennaPortState.DISABLED, 300, 2000, 0, 10, 10, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(11, AntennaPortState.DISABLED, 300, 2000, 0, 14, 14, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(12, AntennaPortState.DISABLED, 300, 2000, 0, 3, 3, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(13, AntennaPortState.DISABLED, 300, 2000, 0, 7, 7, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(14, AntennaPortState.DISABLED, 300, 2000, 0, 11, 11, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    DEFAULT_ANTENNA_LIST.Add(new Antenna(15, AntennaPortState.DISABLED, 300, 2000, 0, 15, 15, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
-                    break;
-
                 default:
+                    list.Add(new Antenna(0, AntennaPortState.ENABLED, 300, 2000, 0, 0, 0, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(1, AntennaPortState.DISABLED, 300, 2000, 0, 4, 4, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(2, AntennaPortState.DISABLED, 300, 2000, 0, 8, 8, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(3, AntennaPortState.DISABLED, 300, 2000, 0, 12, 12, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(4, AntennaPortState.DISABLED, 300, 2000, 0, 1, 1, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(5, AntennaPortState.DISABLED, 300, 2000, 0, 5, 5, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(6, AntennaPortState.DISABLED, 300, 2000, 0, 9, 9, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(7, AntennaPortState.DISABLED, 300, 2000, 0, 13, 13, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(8, AntennaPortState.DISABLED, 300, 2000, 0, 2, 2, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(9, AntennaPortState.DISABLED, 300, 2000, 0, 6, 6, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(10, AntennaPortState.DISABLED, 300, 2000, 0, 10, 10, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(11, AntennaPortState.DISABLED, 300, 2000, 0, 14, 14, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(12, AntennaPortState.DISABLED, 300, 2000, 0, 3, 3, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(13, AntennaPortState.DISABLED, 300, 2000, 0, 7, 7, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(14, AntennaPortState.DISABLED, 300, 2000, 0, 11, 11, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
+                    list.Add(new Antenna(15, AntennaPortState.DISABLED, 300, 2000, 0, 15, 15, false, false, SingulationAlgorithm.DYNAMICQ, 0, false, 0, false, 0, 1048575));
                     break;
             }
+
+            return list;
         }
 
         /// <summary>
