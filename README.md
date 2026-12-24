@@ -7,12 +7,11 @@ CSL RFID Reader Library for .NET — supporting Bluetooth LE and TCP/IP communic
 | Reader | Connection |
 |--------|-----------|
 | **CS108** | Bluetooth LE |
-| **CS468** | Bluetooth LE |
 | **CS710S** | Bluetooth LE |
 | **CS203XL** | Bluetooth LE / TCP/IP |
 | **CS463** | TCP/IP (Intel low level API, port 1515) |
 | **CS203X** | TCP/IP (Intel low level API, port 1515) |
-| **CS468 / CS468INT / CS468X / CS468XJ** | TCP/IP (Intel low level API, port 1515) |
+| **CS468XJ** | TCP/IP (Intel low level API, port 1515) |
 
 The reader type that is shown for a reader that has been found by the search is
 resolved by `CSLibrary.Tools.RFIDReaderTypeMap`. Every application of the reader
