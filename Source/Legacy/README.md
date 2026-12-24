@@ -69,6 +69,7 @@ A nested `CSLibrary.Legacy` would therefore silently bind to the unified types.
 
 * `SetSelectCriteria()` returns `Result.OK` when the criteria have been written to the MAC instead of the previous result of the engine. The stale value made the pre-filter report the result of an earlier operation (or none at all).
 * `StartOperation()` clears the thread error message at the start. The message was only ever set, never cleared, so one operation whose thread did not report the busy state in time turned **every** following operation into `Result.THREAD_ERROR`.
+* `StartOperation()` returns `Result.OK` when the operation was started instead of the last result of the engine. The last result belongs to an earlier operation, so the caller could not tell whether the operation it asked for had been started at all. The outcome of an operation is reported through the state, the access completed and the tag callback events.
 
 Everything else - in particular the whole TCP/IP transport, the register access and the
 host command layer - is the original code.
@@ -98,3 +99,24 @@ CS108 branch.
 The pre-filter itself is executed synchronously: the legacy engine runs it on a worker
 thread and then waits for the reader to report the busy state, but the pre-filter never
 reports it, so the call stalled for five seconds and reported a thread error.
+
+### The tag access of the legacy branch
+
+The engine runs **one operation at a time**: an operation that is started while the
+reader is still busy is rejected with `Result.RADIO_BUSY`, and a rejected operation
+reports neither an access completed event nor a tag callback. The unified API starts
+the operation and reports the outcome through the events, so the bridge queues the
+operations of that branch and executes them one after the other, in the order they
+were asked for (`RFIDReader.StartOperation_Legacy()`).
+
+The select and the pre-filter are the exceptions: they only program the reader and
+they report no callback, and the application writes to the reader itself right after
+them. The caller waits until they are done, so they cannot run at the same time as
+the application writes.
+
+The result of a tag access is written into the parameters of the engine, which are a
+converted copy of the parameters of the application. The bridge copies the result of
+the access that has just finished back into the unified parameters
+(`RFIDReader.CopyLegacyResultBack()`), so the application finds it in its own
+`RFIDReader.Options` object - the CS710S branch writes the result into the unified
+parameters directly.

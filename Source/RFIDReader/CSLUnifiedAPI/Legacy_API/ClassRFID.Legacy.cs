@@ -30,9 +30,46 @@ namespace CSLibrary
         internal const int LegacyTcpPort = 1515;
 
         /// <summary>
+        /// How long an operation of the legacy branch waits for its turn on the reader.
+        /// </summary>
+        /// <remarks>
+        /// The legacy engine runs one operation at a time. An operation that is started
+        /// while the reader is still busy is rejected with <c>Result.RADIO_BUSY</c> and
+        /// no access completed event is fired for it, so the application would wait for
+        /// a result that never comes. The operations of that branch are queued and
+        /// executed one after the other. This is the time an operation waits for the
+        /// operation that is still running - a tag access of a tag that is not in the
+        /// field is retried by the engine and takes a few seconds.
+        /// </remarks>
+        internal const int LegacyOperationTimeoutMilliseconds = 30000;
+
+        /// <summary>
         /// The legacy engine instance used by the CS463 / CS203X / CS468 branch.
         /// </summary>
         internal CSLegacy.HighLevelInterface _legacyHandler = null;
+
+        /// <summary>
+        /// The operation parameters that were pushed into the legacy engine. The engine
+        /// writes the result of the operation into them, they are copied back into the
+        /// unified options when the operation completes.
+        /// </summary>
+        private volatile CSLegacy.Structures.CSLibraryOperationParms _legacyOptions = null;
+
+        /// <summary>
+        /// The operations of the legacy branch that wait for their turn on the reader.
+        /// </summary>
+        private readonly Queue<LegacyOperationRequest> _legacyOperationQueue = new Queue<LegacyOperationRequest>();
+
+        /// <summary>
+        /// Guards the queue of the operations of the legacy branch.
+        /// </summary>
+        private readonly object _legacyOperationLock = new object();
+
+        /// <summary>
+        /// <c>true</c> while the thread that executes the queue of the legacy branch is
+        /// running.
+        /// </summary>
+        private bool _legacyOperationThreadRunning = false;
 
         /// <summary>
         /// Returns <c>true</c> when the reader model is handled by the legacy engine.
@@ -158,6 +195,7 @@ namespace CSLibrary
             }
 
             _legacyHandler = null;
+            _legacyOptions = null;
         }
 
         #endregion
@@ -203,6 +241,11 @@ namespace CSLibrary
         {
             SyncLegacyMacError();
 
+            // The legacy engine writes the result of the operation into its own copy of
+            // the operation parameters, so the result is copied back into the unified
+            // options before the application is told about it.
+            CopyLegacyResultBack(e.bank, e.access);
+
             if (OnAccessCompleted == null)
                 return;
 
@@ -210,10 +253,86 @@ namespace CSLibrary
             {
                 OnAccessCompleted(sender, LegacyConvert.ToOnAccessCompletedEventArgs(e));
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // an application callback must not break the reader thread
+                // an application callback must not break the reader thread, but the
+                // reason has to be visible, otherwise the result is lost silently
+                CSLegacy.Diagnostics.LegacyTrace.Info("CALLBACK  EXCEPTION " + ex.GetType().Name + ": " + ex.Message + " | " + ex.StackTrace);
             }
+        }
+
+        /// <summary>
+        /// Copies the result of the legacy operation back into the unified operation
+        /// parameters, so that the application finds it in its own options object.
+        /// </summary>
+        /// <remarks>
+        /// The legacy engine works on its own copy of the operation parameters - the
+        /// two type sets are not the same - so the result of a tag access (the PC, the
+        /// EPC, the TID, the user memory, the passwords) would be lost otherwise. The
+        /// CS710S branch writes the result into the unified parameters directly, see
+        /// the access complete packet of the Ex10 command protocol.
+        /// <para>
+        /// Only the result of the access that has just finished is copied, the
+        /// parameters of the operation are left alone: the operations of that branch are
+        /// queued, so a later operation would otherwise write the result of an earlier
+        /// one back with the parameters it was started with. A write reports the bank it
+        /// wrote to as well, so only the accesses that read are copied back.
+        /// </para>
+        /// </remarks>
+        private void CopyLegacyResultBack(CSLegacy.Constants.Bank bank, CSLegacy.Constants.TagAccess access)
+        {
+            if (_legacyOptions == null)
+                return;
+
+            if (access != CSLegacy.Constants.TagAccess.READ)
+                return;
+
+            switch (bank)
+            {
+                case CSLegacy.Constants.Bank.PC:
+                    m_rdr_opt_parms.TagReadPC.m_pc = _legacyOptions.TagReadPC.m_pc;
+                    break;
+
+                case CSLegacy.Constants.Bank.EPC:
+                    CopyLegacyWords(_legacyOptions.TagReadEPC.m_epc, m_rdr_opt_parms.TagReadEPC.m_epc, m_rdr_opt_parms.TagReadEPC.count);
+                    break;
+
+                case CSLegacy.Constants.Bank.TID:
+                    CopyLegacyWords(_legacyOptions.TagReadTid.pData, m_rdr_opt_parms.TagReadTid.pData, m_rdr_opt_parms.TagReadTid.count);
+                    break;
+
+                case CSLegacy.Constants.Bank.USER:
+                    CopyLegacyWords(_legacyOptions.TagReadUser.m_pData, m_rdr_opt_parms.TagReadUser.m_pData, m_rdr_opt_parms.TagReadUser.count);
+                    break;
+
+                case CSLegacy.Constants.Bank.SPECIAL:
+                    CopyLegacyWords(_legacyOptions.TagRead.m_pData, m_rdr_opt_parms.TagRead.m_pData, m_rdr_opt_parms.TagRead.count);
+                    break;
+
+                case CSLegacy.Constants.Bank.ACC_PWD:
+                    m_rdr_opt_parms.TagReadAccPwd.m_password = _legacyOptions.TagReadAccPwd.m_password;
+                    break;
+
+                case CSLegacy.Constants.Bank.KILL_PWD:
+                    m_rdr_opt_parms.TagReadKillPwd.m_password = _legacyOptions.TagReadKillPwd.m_password;
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Copies the words of a legacy memory bank payload into the unified one.
+        /// </summary>
+        private static void CopyLegacyWords(ushort[] source, ushort[] target, ushort count)
+        {
+            if (source == null || target == null)
+                return;
+
+            int length = Math.Min(source.Length, target.Length);
+
+            if (count > 0 && count < length)
+                length = count;
+
+            Array.Copy(source, target, length);
         }
 
         #endregion
@@ -233,22 +352,155 @@ namespace CSLibrary
             if (legacyOperation == CSLegacy.Constants.Operation.UNKNOWN)
                 return Result.NOT_SUPPORTED;
 
-            // push the unified operation parameters into the legacy engine
-            _legacyHandler.Options = LegacyConvert.ToLegacyOperationParms(m_rdr_opt_parms);
+            // The legacy engine runs one operation at a time and rejects a second one
+            // with Result.RADIO_BUSY. An operation that is rejected that way never
+            // reports an access completed event, so the application would wait for a
+            // result that never comes. The operations of that branch are therefore
+            // queued and executed one after the other, in the order they were asked
+            // for.
+            //
+            // The pre-filter and the select only program the reader and they report no
+            // callback; the application writes to the reader itself right after them,
+            // so the caller waits until they are done.
+            bool wait = operation == Operation.TAG_PREFILTER || operation == Operation.TAG_SELECTED;
 
-            // The legacy engine runs the pre-filter on a worker thread and waits for the
-            // reader to report the busy state afterwards; the pre-filter never reports
-            // it, so the call would stall for five seconds and report a thread error.
-            // The pre-filter is a short register setup without any callback, so it is
-            // executed synchronously - that also removes the race between the
-            // pre-filter and the inventory that follows it.
-            bool wait = operation == Operation.TAG_PREFILTER;
+            // the operation parameters are converted for the engine, the result of the
+            // operation is copied back into the unified ones when it completes
+            CSLegacy.Structures.CSLibraryOperationParms options = LegacyConvert.ToLegacyOperationParms(m_rdr_opt_parms);
 
-            Result result = LegacyConvert.ToResult(_legacyHandler.StartOperation(legacyOperation, wait));
+            if (!EnqueueLegacyOperation(legacyOperation, options, wait))
+                return Result.THREAD_ERROR;
 
             SyncLegacyMacError();
 
-            return result;
+            return Result.OK;
+        }
+
+        /// <summary>
+        /// Puts an operation of the legacy branch into the queue of the operations that
+        /// wait for their turn on the reader.
+        /// </summary>
+        /// <param name="operation">The operation to execute.</param>
+        /// <param name="options">The operation parameters of the legacy engine.</param>
+        /// <param name="waitForCompletion">
+        /// <c>true</c> when the caller waits until the operation has been executed, which
+        /// is the case for the operations that only program the reader: the application
+        /// writes to the reader itself right after them, so they must not run at the
+        /// same time.
+        /// </param>
+        /// <returns>
+        /// <c>true</c> when the operation was executed (or queued), <c>false</c> when it
+        /// did not finish in time.
+        /// </returns>
+        private bool EnqueueLegacyOperation(CSLegacy.Constants.Operation operation,
+            CSLegacy.Structures.CSLibraryOperationParms options, bool waitForCompletion)
+        {
+            LegacyOperationRequest request = new LegacyOperationRequest();
+            request.operation = operation;
+            request.options = options;
+
+            lock (_legacyOperationLock)
+            {
+                _legacyOperationQueue.Enqueue(request);
+
+                if (!_legacyOperationThreadRunning)
+                {
+                    _legacyOperationThreadRunning = true;
+
+                    StartLegacyOperationThread();
+                }
+            }
+
+            if (!waitForCompletion)
+                return true;
+
+            return request.completed.Wait(LegacyOperationTimeoutMilliseconds);
+        }
+
+        /// <summary>
+        /// Starts the thread that executes the queued operations of the legacy branch.
+        /// </summary>
+        private void StartLegacyOperationThread()
+        {
+            Thread worker = new Thread(ProcessLegacyOperationQueue);
+
+            worker.IsBackground = true;
+            worker.Name = "CSLegacy operations";
+            worker.Start();
+        }
+
+        /// <summary>
+        /// Executes the queued operations of the legacy branch, one after the other.
+        /// </summary>
+        /// <remarks>
+        /// The legacy engine would run an operation on its own thread and wait for the
+        /// reader to report the busy state afterwards. An operation that is over before
+        /// the caller noticed that state is reported as a thread error after five
+        /// seconds, so the engine is asked to run the operation synchronously here.
+        /// </remarks>
+        private void ProcessLegacyOperationQueue()
+        {
+            while (true)
+            {
+                LegacyOperationRequest request;
+
+                lock (_legacyOperationLock)
+                {
+                    if (_legacyOperationQueue.Count == 0)
+                    {
+                        _legacyOperationThreadRunning = false;
+                        return;
+                    }
+
+                    request = _legacyOperationQueue.Dequeue();
+                }
+
+                try
+                {
+                    if (_legacyHandler != null)
+                    {
+                        // the result of the operation is written into these parameters,
+                        // they are copied back into the unified ones when the operation
+                        // reports that it is done
+                        _legacyOptions = request.options;
+
+                        _legacyHandler.Options = request.options;
+
+                        _legacyHandler.StartOperation(request.operation, true);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // the operation must not take the application down with it
+                    CSLegacy.Diagnostics.LegacyTrace.Info("OPERATION  EXCEPTION " + ex.GetType().Name + ": " + ex.Message + " | " + ex.StackTrace);
+                }
+                finally
+                {
+                    request.completed.Set();
+                }
+            }
+        }
+
+        /// <summary>
+        /// One operation of the legacy branch that waits in the queue for its turn on
+        /// the reader.
+        /// </summary>
+        private class LegacyOperationRequest
+        {
+            /// <summary>
+            /// The operation to execute.
+            /// </summary>
+            public CSLegacy.Constants.Operation operation;
+
+            /// <summary>
+            /// The operation parameters of the legacy engine.
+            /// </summary>
+            public CSLegacy.Structures.CSLibraryOperationParms options;
+
+            /// <summary>
+            /// Set when the operation has been executed.
+            /// </summary>
+            public readonly ManualResetEventSlim completed = new ManualResetEventSlim(false);
         }
 
         /// <summary>
